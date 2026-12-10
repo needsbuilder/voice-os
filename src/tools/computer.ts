@@ -5,7 +5,8 @@ import { recordCall } from "../calllog";
 import { chat } from "../qwen";
 import type { ToolContext, ToolSpec } from "./types";
 
-const MODEL = process.env.QWEN_AGENT_MODEL ?? "qwen3.8-flash";
+// 화면을 읽고 다음 행동을 정하는 일은 판단이 중요해 플래그십 모델에 맡긴다
+const MODEL = process.env.QWEN_AGENT_MODEL ?? "qwen4-max";
 const MAX_STEPS = 8;
 const MAX_ACTIONS_PER_STEP = 14;
 const TREE_LIMIT = 6000;

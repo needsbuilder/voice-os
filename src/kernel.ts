@@ -61,7 +61,8 @@ export class Kernel {
   private keepalive = false;
   private keepaliveTimer?: ReturnType<typeof setInterval>;
   private userSpeaking = false;
-  private pushToTalk = false;
+  // 맥 앱은 단축키를 누른 동안만 듣는 것이 기본이다. VOICE_OS_VAD=1이면 항상 듣기로 시작한다.
+  private pushToTalk = !process.env.VOICE_OS_VAD;
   private toolsThisTurn = 0;
   private nudged = false;
   // 자막용: 말이 시작되고 끝난 시각
@@ -191,6 +192,8 @@ export class Kernel {
   setPushToTalk(on: boolean): void {
     if (this.pushToTalk === on) return;
     this.pushToTalk = on;
+    // 듣던 소리가 남아 있으면 서버가 방식 바꾸기를 거절한다. 먼저 비운다.
+    this.send({ type: "input_audio_buffer.clear" });
     this.updateSession();
     this.toClient({ type: "mode", pushToTalk: on });
   }

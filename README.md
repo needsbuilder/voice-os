@@ -56,7 +56,8 @@ flowchart LR
 |---|---|---|
 | `qwen3.8-omni-flash-realtime` | 커널. 음성을 듣고, 함수 호출로 도구를 고르고, 음성으로 답함. 끼어들기(semantic VAD), 화면 프레임 입력 | `src/kernel.ts` |
 | `qwen3-asr-flash-realtime` | 사용자의 말을 글자로 받아써 화면에 표시 | `src/kernel.ts` (세션 설정) |
-| `qwen3.8-flash` | 파일 읽기·요약(`read_file`), 실시간 모델이 막혔을 때의 예비 커널, 화면 조작의 다음 행동 결정(`use_mac`) | `src/qwen.ts`, `src/tools/read.ts`, `src/textkernel.ts`, `src/tools/computer.ts` |
+| `qwen3.8-flash` | 파일 읽기·요약(`read_file`), 실시간 모델이 막혔을 때의 예비 커널. 대화 중간에 끼는 일이라 빠른 모델을 씀 | `src/qwen.ts`, `src/tools/read.ts`, `src/textkernel.ts` |
+| `qwen4-max` | 화면 조작(`use_mac`): 앱의 접근성 트리를 읽고 커서마다 다음 행동을 정함 | `src/tools/computer.ts` |
 | `qwen3-tts-flash` | 예비 커널이 답을 소리로 바꿀 때. 시연 영상의 카드 내레이션 | `src/tts.ts` |
 
 ## 4. AutoRAG Agent를 어디에 썼는가

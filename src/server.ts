@@ -5,6 +5,7 @@ import type { ServerWebSocket } from "bun";
 import { config, ROOT } from "./config";
 import { onCall, recentCalls } from "./calllog";
 import { scanDuplicates } from "./autorag";
+import { journal } from "./journal";
 import { Kernel } from "./kernel";
 import { startWatcher } from "./watcher";
 
@@ -93,6 +94,11 @@ const server = Bun.serve({
       switch (msg.type) {
         case "hello":
           if (msg.audio) speakers.add(ws);
+          break;
+        case "status":
+          // 맥 앱이 알려 주는 자기 상태(마이크 권한, 단축키 등록)
+          console.log("shell", JSON.stringify(msg));
+          journal({ t: "shell", mic: msg.mic, hotkey: msg.hotkey, note: msg.note });
           break;
         case "audio":
           speakers.add(ws);

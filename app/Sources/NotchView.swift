@@ -11,36 +11,30 @@ private let aurora = LinearGradient(
     startPoint: .leading, endPoint: .trailing
 )
 
-private let ink = Color(red: 0.114, green: 0.114, blue: 0.106)
-private let paper = Color(red: 0.957, green: 0.949, blue: 0.945)
-
-/// 메뉴 막대 안에 들어가는 작은 알약. 노치 양옆으로 귀만 내밀고, 화면은 조금도 가리지 않는다.
+/// 맥북의 검은 노치에 붙어 사는 표시. 노치와 같은 높이, 같은 검은색으로 양옆에 귀만 내밀어
+/// 노치가 조금 넓어진 것처럼 보인다. 메뉴 막대 아래로는 내려가지 않는다.
 /// 왼쪽 귀에는 소리를 따라 움직이는 아이콘, 오른쪽 귀에는 지금 하는 일 한마디.
 struct NotchView: View {
     @ObservedObject var model: HUDModel
     let notchWidth: CGFloat
     let barHeight: CGFloat
 
-    private let ear: CGFloat = 52
-    private let height: CGFloat = 22
+    private let ear: CGFloat = 50
     private var active: Bool { model.phase != .idle && model.phase != .offline }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                icon.frame(width: ear, height: height)
-                Color.clear.frame(width: notchWidth, height: height)
-                status.frame(width: ear, height: height)
-            }
-            .background(
-                Capsule(style: .continuous)
-                    .fill(paper.opacity(0.96))
-                    .overlay(Capsule(style: .continuous).strokeBorder(Color.black.opacity(0.1), lineWidth: 0.5))
-                    .shadow(color: .black.opacity(0.16), radius: 3, y: 1)
-            )
-            .padding(.top, max(2, (barHeight - height) / 2))
-            Spacer(minLength: 0)
+        HStack(spacing: 0) {
+            icon.frame(width: ear, height: barHeight)
+            Color.clear.frame(width: notchWidth, height: barHeight)
+            status.frame(width: ear, height: barHeight)
         }
+        .background(Color.black)
+        .clipShape(
+            UnevenRoundedRectangle(
+                topLeadingRadius: 0, bottomLeadingRadius: 11,
+                bottomTrailingRadius: 11, topTrailingRadius: 0, style: .continuous
+            )
+        )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.spring(response: 0.38, dampingFraction: 0.8), value: model.phase)
         .animation(.easeOut(duration: 0.18), value: model.activity)
@@ -58,15 +52,15 @@ struct NotchView: View {
     @ViewBuilder private var status: some View {
         if active {
             Text(model.activity)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(ink)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(.white.opacity(0.92))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
-                .padding(.trailing, 5)
+                .padding(.trailing, 6)
                 .transition(.opacity)
         } else {
             Circle()
-                .fill(model.phase == .offline ? AnyShapeStyle(Color.black.opacity(0.2)) : AnyShapeStyle(Color(red: 0.12, green: 0.62, blue: 0.3)))
+                .fill(model.phase == .offline ? AnyShapeStyle(Color.white.opacity(0.25)) : AnyShapeStyle(aurora))
                 .frame(width: 5.5, height: 5.5)
                 .transition(.opacity)
         }

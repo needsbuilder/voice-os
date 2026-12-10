@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var modeItem: NSMenuItem!
     private var core: Process?
     private var talking = false
+    private var micState = "asking"
+    private var hotkeyOK = false
     private let recorder = Recorder()
     private var recordItem: NSMenuItem!
 
@@ -33,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.link.send(["type": "hello", "audio": true])
             self.link.send(["type": "mode", "pushToTalk": self.model.pushToTalk])
+            self.reportStatus()
         }
         link.onClose = { [weak self] in
             DispatchQueue.main.async { self?.model.phase = .offline }
@@ -51,13 +54,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
             DispatchQueue.main.async {
+                self?.micState = granted ? "granted" : "denied"
                 if granted { self?.audio.start() } else { NSLog("VoiceOS: 마이크 권한이 없습니다") }
+                self?.reportStatus()
             }
         }
 
         Hotkey.onDown = { [weak self] in self?.talk(true) }
         Hotkey.onUp = { [weak self] in self?.talk(false) }
-        if !hotkey.register() { NSLog("VoiceOS: 단축키 ⌃⌥Space를 등록하지 못했습니다") }
+        hotkeyOK = hotkey.register()
+        if !hotkeyOK { NSLog("VoiceOS: 단축키 ⌃⌥Space를 등록하지 못했습니다") }
+        reportStatus()
+    }
+
+    private func reportStatus(_ note: String = "") {
+        link.send(["type": "status", "mic": micState, "hotkey": hotkeyOK, "note": note])
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -75,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notchWidth = screen.frame.width - left.width - right.width
             barHeight = max(screen.safeAreaInsets.top, barHeight)
         }
-        let size = NSSize(width: notchWidth + 140, height: barHeight)
+        let size = NSSize(width: notchWidth + 100, height: barHeight)
         let frame = NSRect(
             x: screen.frame.midX - size.width / 2,
             y: screen.frame.maxY - size.height,
@@ -161,6 +172,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             talking = true
             audio.flush()
             link.send(["type": "talk", "down": true])
+            reportStatus("talk")
         } else {
             guard talking else { return }
             // 말끝이 잘리지 않게 조금 더 듣고 끊는다
