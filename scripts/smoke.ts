@@ -16,10 +16,10 @@ ws.addEventListener("message", (message) => {
   }
   if (event.type === "calls") return;
   if (event.type === "state") {
-    if (event.state === "listening" && !sent) {
+    if ((event.state === "listening" || event.state === "offline") && !sent) {
       sent = true;
       ws.send(JSON.stringify({ type: "text", text }));
-    } else if (event.state === "listening" && sent) {
+    } else if ((event.state === "listening" || event.state === "text-only") && sent) {
       console.log(stamp(), `끝. 받은 소리 ${Math.round((audioBytes * 0.75) / 48000)}초 분량`);
       ws.close();
       process.exit(0);

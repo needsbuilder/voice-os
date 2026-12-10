@@ -92,6 +92,9 @@ function handle(event) {
     case "opened":
       markOpened(event.path);
       break;
+    case "cursor":
+      showCursor(event);
+      break;
     case "calls":
       for (const call of event.entries) addCall(call, false);
       break;
@@ -121,10 +124,10 @@ function setState(state) {
   els.status.className = "status mono";
   els.status.replaceChildren();
   els.mic.classList.toggle("hearing", state === "hearing");
-  if (state === "offline") {
+  if (state === "offline" || state === "text-only") {
     els.status.classList.add("off");
-    els.status.textContent = "실시간 모델 연결이 끊겼습니다. 다시 연결하는 중…";
-    check("kernel", "fail", "연결 끊김, 다시 시도 중");
+    els.status.textContent = "실시간 음성 모델에 닿지 않습니다. 글자로 시키면 qwen3.8-flash가 대신 처리합니다";
+    check("kernel", "fail", "실시간 모델 끊김, 글자 입력은 가능");
   } else if (STATUS[state]) {
     const [text, paren] = STATUS[state];
     els.status.append(el("span", "spin", "✳"), text);
@@ -194,6 +197,7 @@ function prettyArgs(raw) {
     const args = JSON.parse(raw || "{}");
     return Object.values(args)
       .map((value) => {
+        if (Array.isArray(value)) return value.map((item) => item.app ?? JSON.stringify(item)).join(" + ");
         const text = String(value);
         const short = text.includes("/demo-data/") ? text.split("/").pop() : text;
         return `"${short.length > 54 ? `${short.slice(0, 54)}…` : short}"`;
@@ -221,6 +225,8 @@ function showTool(event) {
     els.log.append(entry);
     runningTools.push({ key: event.name + event.args, entry });
     activate(event.name === "find_files" ? "fs" : event.name === "read_file" ? "kernel" : "driver");
+    stick(els.log);
+    return;
   } else {
     const index = runningTools.findIndex((tool) => tool.key === event.name + event.args);
     if (index < 0) return;
@@ -253,6 +259,30 @@ function showFiles(event) {
   }
   tool.entry.querySelector(".body").append(files);
   lastFiles = files;
+  stick(els.log);
+}
+
+// 화면 조작: 일마다 커서 하나, 한 줄씩 진행을 보여 준다
+function showCursor(event) {
+  const tool = runningTools.findLast((item) => item.key.startsWith("use_mac"));
+  const host = tool?.entry ?? els.log.querySelector(".entry.tool:last-of-type");
+  if (!host) return;
+  let box = host.querySelector(".cursors");
+  if (!box) {
+    box = el("div", "cursors");
+    host.querySelector(".body").append(box);
+  }
+  let row = box.querySelector(`[data-id="${event.id}"]`);
+  if (!row) {
+    row = el("div", "cursor-row");
+    row.dataset.id = event.id;
+    row.append(el("span", "cursor-label"), el("span", "cursor-action"));
+    box.append(row);
+  }
+  row.classList.toggle("done", !!event.done);
+  row.querySelector(".cursor-label").textContent = `➤ ${event.label ?? event.app}`;
+  row.querySelector(".cursor-action").textContent = `${event.done ? "✓" : `${event.step}단계`}  ${event.action ?? ""}`;
+  activate("driver");
   stick(els.log);
 }
 

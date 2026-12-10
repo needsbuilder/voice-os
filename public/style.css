@@ -325,3 +325,9 @@ body.instant *, body.instant { transition: none !important; animation-duration: 
 .q .meta { color: var(--sub); }
 .q .more { color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q.fail .what { color: var(--red); }
+
+.cursors { margin-top: 2px; }
+.cursor-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; color: #4a4a46; }
+.cursor-label { color: var(--blue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cursor-action { color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cursor-row.done .cursor-action { color: var(--green); }

@@ -76,7 +76,7 @@ export const findFiles: ToolSpec = {
     }));
 
     // 가장 위에 뜬 문서 파일에 버전이 여럿이면 되물어야 한다
-    const firstDoc = hits.find((hit) => /\.(pdf|hwpx?|docx?|xlsx?|pptx?)$/i.test(hit.name));
+    const firstDoc = hits.slice(0, 2).find((hit) => /\.(pdf|hwpx?|docx?|xlsx?|pptx?)$/i.test(hit.name));
     const versions = firstDoc ? versionsOf(firstDoc) : [];
     const hasVersions = versions.length > 1;
 

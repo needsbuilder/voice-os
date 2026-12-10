@@ -3,6 +3,7 @@ import { config, realtimeEndpoint } from "./config";
 import { recordCall } from "./calllog";
 import { newToolContext, runTool, toolDefinitions } from "./tools";
 import type { ToolContext } from "./tools/types";
+import { summarizeOutput, TextKernel } from "./textkernel";
 
 export const INSTRUCTIONS = `너는 Voice OS다. 사용자의 맥에서 도는 음성 운영 계층이고, 사용자가 말로 시키면 파일을 찾아 실제로 실행한다.
 
@@ -16,28 +17,6 @@ export const INSTRUCTIONS = `너는 Voice OS다. 사용자의 맥에서 도는 �
 - 파일 이름을 말할 때는 확장자와 밑줄을 읽지 않고 자연스럽게 풀어 말한다.`;
 
 type Send = (event: Record<string, unknown>) => void;
-
-// 도구 결과를 화면 한 줄로 줄인다
-function summarize(output: string): string {
-  try {
-    const o = JSON.parse(output);
-    if (o.error) return `실패: ${o.error}`;
-    if (o.results) {
-      const versions = o.versions?.files?.length;
-      return `${o.results.length}개 찾음${versions ? ` · 같은 문서의 버전 ${versions}개` : ""}`;
-    }
-    if (o.answer) return String(o.answer);
-    if (o.opened) return `${o.opened} 열림`;
-    if (o.revealed) return `Finder에 표시`;
-    if (o.launched) return `${o.launched} 실행됨`;
-    if (o.drafted) return `초안 작성 · 받는 사람 ${o.drafted.to ?? ""} · 첨부 ${o.drafted.attachment ?? ""}`;
-    if (o.done) return `${o.done} 완료`;
-    if (o.note) return String(o.note);
-    return "완료";
-  } catch {
-    return "완료";
-  }
-}
 
 interface PendingCall {
   call_id: string;
@@ -54,9 +33,12 @@ export class Kernel {
   private turnStartedAt = 0;
   private firstAudioLogged = false;
   private assistantText = "";
+  private fallback: TextKernel;
+  private retries = 0;
 
   constructor(private toClient: Send) {
     this.ctx = newToolContext((event) => this.toClient(event));
+    this.fallback = new TextKernel(toClient, this.ctx);
   }
 
   connect(): void {
@@ -67,6 +49,7 @@ export class Kernel {
     this.ws = ws;
 
     ws.addEventListener("open", () => {
+      this.retries = 0;
       recordCall({
         kind: "qwen",
         label: config.realtimeModel,
@@ -101,7 +84,7 @@ export class Kernel {
 
     ws.addEventListener("close", (event) => {
       if (this.closed) return;
-      recordCall({
+      if (this.retries === 0) recordCall({
         kind: "qwen",
         label: config.realtimeModel,
         detail: "실시간 세션 끊김",
@@ -109,11 +92,11 @@ export class Kernel {
         result: `code ${event.code} ${event.reason ?? ""}`.trim(),
       });
       this.toClient({ type: "state", state: "offline" });
+      // 실시간 모델이 막혀도 글자 입력은 예비 커널로 계속 받는다. 그동안 다시 붙어 본다.
+      if (this.retries++ < 20) setTimeout(() => !this.closed && this.connect(), 3000);
     });
 
-    ws.addEventListener("error", () => {
-      this.toClient({ type: "state", state: "offline" });
-    });
+    ws.addEventListener("error", () => {});
   }
 
   close(): void {
@@ -141,6 +124,10 @@ export class Kernel {
 
   // 글자 입력 예비 경로: 같은 실시간 세션에 글자로 넣는다
   sendText(text: string): void {
+    if (!this.online) {
+      void this.fallback.sendText(text);
+      return;
+    }
     this.interrupt();
     this.turnStartedAt = performance.now();
     this.firstAudioLogged = false;
@@ -259,7 +246,7 @@ export class Kernel {
     for (const call of calls) {
       this.toClient({ type: "tool", name: call.name, args: call.arguments, status: "running" });
       const output = await runTool(call.name, call.arguments, this.ctx);
-      this.toClient({ type: "tool", name: call.name, args: call.arguments, status: "done", summary: summarize(output) });
+      this.toClient({ type: "tool", name: call.name, args: call.arguments, status: "done", summary: summarizeOutput(output) });
       this.send({
         type: "conversation.item.create",
         item: { type: "function_call_output", call_id: call.call_id, output },
