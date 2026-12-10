@@ -81,7 +81,7 @@ function handle(event) {
       for (const entry of event.entries) addCall(entry, false);
       break;
     case "call":
-      addCall(entry(event), true);
+      addCall(event.entry, true);
       break;
     case "latency":
       metrics.firstAudioMs = event.firstAudioMs;
@@ -97,7 +97,6 @@ function handle(event) {
   }
 }
 
-const entry = (event) => event.entry;
 
 function setState(state) {
   els.state.textContent = STATE_TEXT[state] ?? state;

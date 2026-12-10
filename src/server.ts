@@ -3,7 +3,9 @@ import { join } from "node:path";
 import type { ServerWebSocket } from "bun";
 import { config, ROOT } from "./config";
 import { onCall, recentCalls } from "./calllog";
+import { scanDuplicates } from "./autorag";
 import { Kernel } from "./kernel";
+import { startWatcher } from "./watcher";
 
 interface Session {
   kernel: Kernel;
@@ -12,6 +14,16 @@ interface Session {
 
 const PUBLIC = join(ROOT, "public");
 const sessions = new WeakMap<ServerWebSocket<unknown>, Session>();
+const sockets = new Set<ServerWebSocket<unknown>>();
+
+function broadcast(event: Record<string, unknown>): void {
+  const text = JSON.stringify(event);
+  for (const ws of sockets) {
+    try {
+      ws.send(text);
+    } catch {}
+  }
+}
 
 const server = Bun.serve({
   port: config.port,
@@ -46,6 +58,7 @@ const server = Bun.serve({
       const kernel = new Kernel(send);
       const offCall = onCall((entry) => send({ type: "call", entry }));
       sessions.set(ws, { kernel, offCall });
+      sockets.add(ws);
       send({ type: "calls", entries: recentCalls() });
       kernel.connect();
     },
@@ -78,9 +91,13 @@ const server = Bun.serve({
       session?.offCall();
       session?.kernel.close();
       sessions.delete(ws);
+      sockets.delete(ws);
     },
   },
 });
+
+startWatcher(broadcast);
+scanDuplicates().catch(() => []);
 
 console.log(`Voice OS  http://${server.hostname}:${server.port}`);
 console.log(`kernel    ${config.realtimeModel}`);

@@ -1,6 +1,6 @@
 import { readdirSync, statSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
-import { retrieve, type FileHit } from "../autorag";
+import { identicalCopies, retrieve, type FileHit } from "../autorag";
 import type { ToolSpec } from "./types";
 
 // 견적서_한빛커머스_최종_v3(수정) (1).pdf -> 견적서_한빛커머스
@@ -24,7 +24,7 @@ function formatDate(ms: number): string {
 }
 
 // 찾은 파일과 같은 폴더에 있는 같은 문서의 다른 버전을 모은다
-function versionsOf(hit: FileHit): { name: string; path: string; modified: string }[] {
+function versionsOf(hit: FileHit): { name: string; path: string; modified: string; same_content_as?: string }[] {
   const dir = dirname(hit.path);
   const key = familyKey(hit.name);
   const ext = extname(hit.name);
@@ -36,7 +36,11 @@ function versionsOf(hit: FileHit): { name: string; path: string; modified: strin
         return { name, path, mtime: statSync(path).mtimeMs };
       })
       .sort((a, b) => b.mtime - a.mtime)
-      .map(({ name, path, mtime }) => ({ name, path, modified: formatDate(mtime) }));
+      .map(({ name, path, mtime }) => {
+        // dupey가 내용이 완전히 같다고 본 파일은 사본으로 알려 준다
+        const copy = identicalCopies(path)[0];
+        return { name, path, modified: formatDate(mtime), same_content_as: copy ? basename(copy) : undefined };
+      });
   } catch {
     return [];
   }
@@ -82,7 +86,7 @@ export const findFiles: ToolSpec = {
       results: top,
       versions: hasVersions
         ? {
-            note: `'${familyKey(firstDoc!.name)}' 문서의 버전이 ${versions.length}개 있다. 어느 것을 원하는지 사용자에게 되물어라. 가장 최근 수정본을 먼저 제안한다.`,
+            note: `'${familyKey(firstDoc!.name)}' 문서의 버전이 ${versions.length}개 있다. 사용자가 버전을 특정하지 않았다면 어느 것을 원하는지 되물어라. 가장 최근 수정본을 날짜와 함께 먼저 제안한다. same_content_as가 있는 파일은 내용이 같은 사본이다.`,
             files: versions,
           }
         : undefined,

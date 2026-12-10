@@ -1,6 +1,7 @@
 // 파일 시스템 계층: 찾기는 전부 AutoRAG를 거친다.
-import { statSync } from "node:fs";
-import { basename, relative } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { basename, join, relative } from "node:path";
+import { ROOT } from "./config";
 import { config } from "./config";
 import { timed } from "./calllog";
 
@@ -104,4 +105,43 @@ export async function refreshIndex(): Promise<string> {
     },
     (text) => text,
   );
+}
+
+// 내용이 완전히 같은 파일 묶음(dupey). 버전을 되물을 때 "사본"을 가려내는 데 쓴다.
+let exactGroups: string[][] = [];
+
+export async function scanDuplicates(): Promise<string[][]> {
+  const out = await timed(
+    "autorag",
+    "autorag lite duplicates",
+    "버전·사본 묶음 검사",
+    () => runAutorag(["lite", "duplicates", "--json"]),
+    (text) => {
+      try {
+        return `내용이 같은 묶음 ${(JSON.parse(text).exactGroups ?? []).length}개`;
+      } catch {
+        return "";
+      }
+    },
+  );
+  try {
+    exactGroups = ((JSON.parse(out).exactGroups ?? []) as { files: string[] }[]).map((group) => group.files);
+  } catch {
+    exactGroups = [];
+  }
+  return exactGroups;
+}
+
+export function identicalCopies(path: string): string[] {
+  return exactGroups.find((group) => group.includes(path))?.filter((file) => file !== path) ?? [];
+}
+
+// AutoRAG가 파싱해 둔 본문(PDF, HWPX, XLSX, EML 모두 Markdown으로 바뀌어 있다)
+export function parsedText(path: string): string | undefined {
+  const base = join(config.autoragWorkspace, ".autorag", "minsync", "files");
+  for (const candidate of [path, ...identicalCopies(path)]) {
+    const parsed = join(base, relative(ROOT, candidate) + ".md");
+    if (existsSync(parsed)) return readFileSync(parsed, "utf8");
+  }
+  return undefined;
 }
