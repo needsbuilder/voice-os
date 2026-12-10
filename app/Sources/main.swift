@@ -10,6 +10,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hotkey = Hotkey()
     private lazy var link = CoreLink(port: port)
     private var panel: NSPanel!
+    private let captions = CaptionModel()
+    private var captionPanel: NSPanel!
+    private var captionItem: NSMenuItem!
     private var statusItem: NSStatusItem!
     private var modeItem: NSMenuItem!
     private var core: Process?
@@ -24,6 +27,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var micState = "asking"
     private var hotkeyOK = false
     private let recorder = Recorder()
+    /// 녹화하는 동안 마이크 소리를 따로 남긴다(16kHz 16비트 모노). 영상에 내 목소리를 섞을 때 쓴다.
+    private var micFile: FileHandle?
     private var recordItem: NSMenuItem!
 
     /// build/VoiceOS.app 에서 세 단계 위가 저장소다
@@ -34,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildPanel()
+        buildCaptionPanel()
         buildMenu()
         startCoreIfNeeded()
 
@@ -50,7 +56,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         link.connect()
 
         audio.onChunk = { [weak self] chunk in
-            guard let self, !self.model.pushToTalk || self.talking else { return }
+            guard let self else { return }
+            self.micFile?.write(chunk)
+            guard !self.model.pushToTalk || self.talking else { return }
             self.sentChunks += 1
             self.link.send(["type": "audio", "data": chunk.base64EncodedString()])
         }
@@ -137,6 +145,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.orderFrontRegardless()
     }
 
+    /// 화면 전체를 덮는 투명한 창. 클릭은 그대로 통과하고, 녹화할 때만 자막을 그린다.
+    private func buildCaptionPanel() {
+        guard let screen = NSScreen.main else { return }
+        captionPanel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        captionPanel.isOpaque = false
+        captionPanel.backgroundColor = .clear
+        captionPanel.hasShadow = false
+        captionPanel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+        captionPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        captionPanel.ignoresMouseEvents = true
+        captionPanel.contentView = NSHostingView(rootView: CaptionView(model: captions))
+        captionPanel.setFrame(screen.frame, display: true)
+    }
+
+    private func showCaptions(_ on: Bool) {
+        captions.visible = on
+        captionItem?.state = on ? .on : .off
+        if on { captionPanel.orderFrontRegardless() } else { captionPanel.orderOut(nil) }
+    }
+
+    @objc private func toggleCaptions() {
+        showCaptions(!captions.visible)
+    }
+
     // MARK: 메뉴 막대
 
     private func buildMenu() {
@@ -154,6 +186,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(item("검사 창 열기", #selector(openInspector)))
         recordItem = item("시연 녹화 시작", #selector(toggleRecording))
         menu.addItem(recordItem)
+        captionItem = item("자막 보이기", #selector(toggleCaptions))
+        menu.addItem(captionItem)
         recorder.onNote = { [weak self] note in
             DispatchQueue.main.async { self?.reportStatus(note) }
         }
@@ -162,7 +196,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.recordItem.title = recording ? "시연 녹화 끝내기 (\(note))" : "시연 녹화 시작"
                 self?.statusItem.button?.image = NSImage(
                     systemSymbolName: recording ? "record.circle.fill" : "waveform", accessibilityDescription: "Voice OS")
-                self?.reportStatus(recording ? "recording \(note)" : "recording stopped \(note)")
+                guard let self else { return }
+                // 녹화하는 동안에는 자막을 켠다
+                self.showCaptions(recording)
+                if recording {
+                    let path = URL(fileURLWithPath: self.root).appendingPathComponent("recordings/\(note).mic.pcm").path
+                    FileManager.default.createFile(atPath: path, contents: nil)
+                    self.micFile = FileHandle(forWritingAtPath: path)
+                } else {
+                    try? self.micFile?.close()
+                    self.micFile = nil
+                }
+                self.reportStatus(recording ? "recording \(note)" : "recording stopped \(note)")
             }
         }
         menu.addItem(.separator())
@@ -258,6 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // 코어를 거쳐 들어오는 앱 조작: 녹화 켜고 끄기, 화면 같이 보기
             DispatchQueue.main.async { [weak self] in
                 switch event["do"] as? String ?? "" {
+                case "captions": self?.toggleCaptions()
                 case "record": self?.toggleRecording()
                 case "vision": self?.toggleVision()
                 default: break
@@ -267,6 +313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.model.apply(event)
+                self.captions.apply(event)
                 self.modeItem?.state = self.model.pushToTalk ? .off : .on
             }
         }
