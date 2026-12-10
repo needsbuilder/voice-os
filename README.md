@@ -57,7 +57,7 @@ flowchart LR
 | `qwen3.8-omni-flash-realtime` | 커널. 음성을 듣고, 함수 호출로 도구를 고르고, 음성으로 답함. 끼어들기(semantic VAD), 화면 프레임 입력 | `src/kernel.ts` |
 | `qwen3-asr-flash-realtime` | 사용자의 말을 글자로 받아써 화면에 표시 | `src/kernel.ts` (세션 설정) |
 | `qwen3.8-flash` | 파일 읽기·요약(`read_file`), 실시간 모델이 막혔을 때의 예비 커널. 대화 중간에 끼는 일이라 빠른 모델을 씀 | `src/qwen.ts`, `src/tools/read.ts`, `src/textkernel.ts` |
-| `qwen4-max` | 화면 조작(`use_mac`): 앱의 접근성 트리를 읽고 커서마다 다음 행동을 정함 | `src/tools/computer.ts` |
+| `qwen4-max` | 화면 조작(`use_mac`): 앱의 접근성 트리를 읽고 커서마다 다음 행동을 정함. 양식 채우기(`fill_form`): 찾은 기록을 맞춰 보고 항목을 작성 | `src/tools/computer.ts`, `src/tools/form.ts` |
 | `qwen3-tts-flash` | 예비 커널이 답을 소리로 바꿀 때. 시연 영상의 카드 내레이션 | `src/tts.ts` |
 
 ## 4. AutoRAG Agent를 어디에 썼는가
@@ -70,6 +70,7 @@ AutoRAG는 이 제품의 파일 시스템입니다. 코딩 보조가 아니라 �
 | 새 파일이 들어오면 바로 찾아지게 | 폴더 변화를 감지해 `autorag lite refresh` (증분 인덱싱) | `src/watcher.ts` |
 | "최종본이 여럿"일 때 내용이 같은 사본 가려내기 | `autorag lite duplicates --json` | `src/autorag.ts` `scanDuplicates()` |
 | PDF·한글(HWPX)·엑셀·메일 본문 읽기 | AutoRAG가 파싱해 둔 Markdown을 그대로 읽어 `qwen3.8-flash`에 전달 | `src/autorag.ts` `parsedText()` |
+| 한글 양식 채우기 | 양식의 항목 이름으로 `autorag lite retrieve`를 세 번 돌려 과거 기록을 모으고, 저장한 작성본은 곧바로 다시 색인됨 | `src/tools/form.ts` |
 
 문서, 카톡, 메일, 영수증을 출처별 폴더로 나눠 한 색인에 넣고 한 번에 뒤집니다. 결과에는 출처가 함께 표시됩니다.
 
@@ -81,6 +82,7 @@ AutoRAG는 이 제품의 파일 시스템입니다. 코딩 보조가 아니라 �
 | `open_file` / `reveal_in_finder` | 기본 앱으로 열기, Finder에서 보여 주기 |
 | `read_file` | 파일 내용을 읽고 질문에 답하거나 요약 |
 | `draft_mail` | 파일을 첨부한 메일 초안을 Mail 앱에 만들기(보내지는 않음) |
+| `fill_form` | 한글(HWPX) 양식을 예전 기록으로 채우기. AutoRAG로 과거 제출본과 회사 기록을 찾고, `qwen4-max`가 항목별로 써서 새 한글 파일로 저장해 엶. 기록에 없는 내용은 "(확인 필요)"로 남김 |
 | `manage_app` / `running_apps` | 이 맥에 깔린 어떤 앱이든 열기, 닫기, 숨기기. 말로 부른 이름("카톡", "계산기")을 설치된 앱 목록에서 찾음 |
 | `use_mac` | 어떤 앱이든 안에서 조작: 누르기, 적기, 키 입력, 메뉴 고르기. 앱의 접근성 트리를 읽고 `qwen4-max`가 다음 행동을 정함. 일마다 커서를 하나씩 띄워 동시에 진행 |
 | `mac_control` | 소리 크기, 다크 모드 |
