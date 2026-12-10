@@ -1,6 +1,7 @@
 // 커널 계층: Qwen 실시간 모델과의 세션. 듣고, 도구를 고르고, 말로 답한다.
 import { config, realtimeEndpoint } from "./config";
 import { recordCall } from "./calllog";
+import { journal } from "./journal";
 import { newToolContext, runTool, toolDefinitions } from "./tools";
 import type { ToolContext } from "./tools/types";
 import { summarizeOutput, TextKernel } from "./textkernel";
@@ -63,6 +64,11 @@ export class Kernel {
   private pushToTalk = false;
   private toolsThisTurn = 0;
   private nudged = false;
+  // 자막용: 말이 시작되고 끝난 시각
+  private userStartAt = 0;
+  private userEndAt = 0;
+  private speechStartAt = 0;
+  private speechBytes = 0;
 
   constructor(private toClient: Send) {
     this.ctx = newToolContext((event) => this.toClient(event));
@@ -192,11 +198,13 @@ export class Kernel {
   talk(down: boolean): void {
     if (!this.pushToTalk || !this.online) return;
     if (down) {
+      this.userStartAt = Date.now();
       this.interrupt();
       this.send({ type: "input_audio_buffer.clear" });
       this.userSpeaking = true;
       this.toClient({ type: "state", state: "hearing" });
     } else {
+      this.userEndAt = Date.now();
       this.userSpeaking = false;
       this.beginTurn();
       this.send({ type: "input_audio_buffer.commit" });
@@ -269,6 +277,7 @@ export class Kernel {
   sendText(text: string): void {
     this.beginTurn();
     this.remember("user", text);
+    journal({ t: "user", start: Date.now(), end: Date.now(), text, typed: true });
     if (!this.online) {
       void this.fallback.sendText(text);
       return;
@@ -283,7 +292,10 @@ export class Kernel {
   }
 
   interrupt(): void {
-    if (this.responding) this.send({ type: "response.cancel" });
+    if (this.responding) {
+      this.send({ type: "response.cancel" });
+      journal({ t: "cut" });
+    }
     this.toClient({ type: "flush" });
   }
 
@@ -306,10 +318,12 @@ export class Kernel {
       case "input_audio_buffer.speech_started":
         // 끼어들기: 말하던 것을 멈추고 듣는다
         this.userSpeaking = true;
+        this.userStartAt = Date.now();
         this.interrupt();
         this.toClient({ type: "state", state: "hearing" });
         break;
       case "input_audio_buffer.speech_stopped":
+        this.userEndAt = Date.now();
         this.userSpeaking = false;
         this.beginTurn();
         this.toClient({ type: "state", state: "thinking" });
@@ -326,17 +340,22 @@ export class Kernel {
           result: String(event.transcript ?? "").slice(0, 80),
         });
         this.remember("user", String(event.transcript ?? ""));
+        if (event.transcript) journal({ t: "user", start: this.userStartAt, end: this.userEndAt || Date.now(), text: event.transcript });
         this.toClient({ type: "user", text: event.transcript ?? "", final: true });
         break;
       case "response.created":
         this.responding = true;
         this.assistantText = "";
+        this.speechStartAt = 0;
+        this.speechBytes = 0;
         break;
       case "response.audio.delta":
         if (!this.firstAudioLogged && this.turnStartedAt) {
           this.firstAudioLogged = true;
           this.toClient({ type: "latency", firstAudioMs: Math.round(performance.now() - this.turnStartedAt) });
         }
+        if (!this.speechStartAt) this.speechStartAt = Date.now();
+        this.speechBytes += Math.floor((String(event.delta).length * 3) / 4);
         this.toClient({ type: "audio", data: event.delta });
         this.toClient({ type: "state", state: "speaking" });
         break;
@@ -392,6 +411,10 @@ export class Kernel {
     if (usage) this.toClient({ type: "usage", usage });
 
     this.remember("assistant", this.assistantText);
+    if (this.assistantText.trim() && this.speechStartAt) {
+      // 24kHz 16비트 모노: 1초에 48,000바이트
+      journal({ t: "assistant", start: this.speechStartAt, ms: Math.round(this.speechBytes / 48), text: this.assistantText.trim() });
+    }
     if (!calls.length) {
       // 하겠다고 말만 하고 도구를 부르지 않았으면 한 번 더 시킨다
       if (!this.toolsThisTurn && !this.nudged && CLAIMS_ACTION.test(this.assistantText) && !/[?？]\s*$|까요\W*$/.test(this.assistantText.trim())) {

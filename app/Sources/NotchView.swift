@@ -1,153 +1,80 @@
 import SwiftUI
 
-private let violet = Color(red: 0.66, green: 0.59, blue: 1.0)
-private let green = Color(red: 0.36, green: 0.83, blue: 0.5)
-private let blue = Color(red: 0.42, green: 0.68, blue: 1.0)
-private let orange = Color(red: 1.0, green: 0.56, blue: 0.3)
-private let dim = Color.white.opacity(0.52)
+/// 앱 아이콘과 같은 파랑보라에서 코랄로 가는 빛
+private let aurora = LinearGradient(
+    colors: [
+        Color(red: 0.44, green: 0.55, blue: 1.0),
+        Color(red: 0.64, green: 0.48, blue: 1.0),
+        Color(red: 0.97, green: 0.5, blue: 0.72),
+        Color(red: 1.0, green: 0.54, blue: 0.3),
+    ],
+    startPoint: .leading, endPoint: .trailing
+)
 
-/// 화면 맨 위 노치에서 자라나는 검은 섬. 쉴 때는 노치 양옆의 작은 귀만 보인다.
+/// 노치 그 자체. 크기는 늘 노치만 하고, 양옆 귀에 소리 막대와 지금 하는 일 한마디만 있다.
 struct NotchView: View {
     @ObservedObject var model: HUDModel
     let notchWidth: CGFloat
     let notchHeight: CGFloat
 
-    private var width: CGFloat { model.expanded ? 660 : notchWidth + 116 }
+    private let ear: CGFloat = 66
+    private var active: Bool { model.phase != .idle && model.phase != .offline }
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                ears
-                if model.expanded {
-                    detail
-                        .padding(.horizontal, 22)
-                        .padding(.top, 8)
-                        .padding(.bottom, 18)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
+            ZStack(alignment: .bottom) {
+                // 일하는 동안 노치 아래로 번지는 옅은 빛
+                Capsule()
+                    .fill(aurora)
+                    .frame(width: notchWidth + ear * 2 - 36, height: 7)
+                    .blur(radius: 9)
+                    .opacity(glow)
+                    .offset(y: 3)
+
+                HStack(spacing: 0) {
+                    Bars(level: model.level, phase: model.phase)
+                        .frame(width: ear, height: notchHeight)
+                    Color.clear.frame(width: notchWidth)
+                    status
+                        .frame(width: ear, height: notchHeight)
                 }
-            }
-            .frame(width: width, alignment: .topLeading)
-            .background(Color.black)
-            .clipShape(
-                UnevenRoundedRectangle(
-                    topLeadingRadius: 0,
-                    bottomLeadingRadius: model.expanded ? 26 : 13,
-                    bottomTrailingRadius: model.expanded ? 26 : 13,
-                    topTrailingRadius: 0,
-                    style: .continuous
+                .background(Color.black)
+                .clipShape(
+                    UnevenRoundedRectangle(
+                        topLeadingRadius: 0, bottomLeadingRadius: 12,
+                        bottomTrailingRadius: 12, topTrailingRadius: 0, style: .continuous
+                    )
                 )
-            )
-            .shadow(color: .black.opacity(model.expanded ? 0.35 : 0), radius: 22, y: 10)
+            }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.spring(response: 0.42, dampingFraction: 0.78), value: model.expanded)
-        .animation(.easeOut(duration: 0.2), value: model.phase)
+        .animation(.spring(response: 0.38, dampingFraction: 0.8), value: model.phase)
+        .animation(.easeOut(duration: 0.18), value: model.activity)
     }
 
-    // 노치 양옆: 왼쪽은 소리 막대, 오른쪽은 지금 상태
-    private var ears: some View {
-        HStack(spacing: 0) {
-            Bars(level: model.level, phase: model.phase)
-                .frame(width: 30, height: 16)
-                .padding(.leading, 16)
-            if model.expanded {
-                Text("Voice OS")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.leading, 10)
-            }
-            Spacer(minLength: 0)
-            if model.expanded {
-                Text(model.phase.label.isEmpty ? (model.pushToTalk ? "⌃⌥Space" : "항상 듣기") : model.phase.label)
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(model.phase == .hearing ? orange : dim)
-                    .padding(.trailing, 10)
-            }
-            Circle()
-                .fill(dotColor)
-                .frame(width: 7, height: 7)
-                .padding(.trailing, 17)
-        }
-        .frame(height: notchHeight)
-    }
-
-    private var dotColor: Color {
+    private var glow: Double {
         switch model.phase {
-        case .offline: return Color.white.opacity(0.25)
-        case .idle: return green
-        case .hearing: return orange
-        default: return violet
+        case .hearing: return 0.45 + min(0.5, Double(model.level) * 3)
+        case .speaking: return 0.8
+        case .thinking, .working: return 0.55
+        default: return 0
         }
     }
 
-    private var detail: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            if !model.userText.isEmpty {
-                Text("“\(model.userText)”")
-                    .font(.system(size: 14.5))
-                    .foregroundStyle(dim)
-                    .lineLimit(2)
-            } else if model.phase == .hearing {
-                Text("말씀하세요")
-                    .font(.system(size: 14.5))
-                    .foregroundStyle(dim)
-            }
-
-            if !model.qwenLine.isEmpty || !model.autoragLine.isEmpty || !model.macLine.isEmpty {
-                VStack(alignment: .leading, spacing: 5) {
-                    if !model.qwenLine.isEmpty {
-                        LayerRow(tag: "Qwen", color: violet, main: model.qwenModel, sub: model.qwenLine)
-                    }
-                    if !model.autoragLine.isEmpty {
-                        LayerRow(tag: "AutoRAG", color: green, main: model.autoragLine, sub: model.autoragResult)
-                    }
-                    if !model.macLine.isEmpty {
-                        LayerRow(tag: "macOS", color: blue, main: model.macLine, sub: model.macDone ? "✓" : "")
-                    }
-                }
-                .padding(.vertical, 2)
-            }
-
-            if !model.answer.isEmpty {
-                Text(model.answer)
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(.white)
-                    .lineSpacing(3)
-                    .lineLimit(4)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// 한 계층이 한 일 한 줄: [이름표] 모델이나 명령 · 결과
-private struct LayerRow: View {
-    let tag: String
-    let color: Color
-    let main: String
-    let sub: String
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(tag)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(color)
-                .frame(width: 62, alignment: .leading)
-            Text(main)
-                .font(.system(size: 12.5, design: .monospaced))
+    @ViewBuilder private var status: some View {
+        if active {
+            Text(model.activity)
+                .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(.white.opacity(0.92))
                 .lineLimit(1)
-                .truncationMode(.middle)
-                .layoutPriority(1)
-            if !sub.isEmpty {
-                Text(sub)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(dim)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
+                .minimumScaleFactor(0.8)
+                .transition(.opacity)
+        } else {
+            Circle()
+                .fill(model.phase == .offline ? AnyShapeStyle(Color.white.opacity(0.28)) : AnyShapeStyle(aurora))
+                .frame(width: 6.5, height: 6.5)
+                .transition(.opacity)
         }
     }
 }
@@ -162,20 +89,11 @@ private struct Bars: View {
             let t = context.date.timeIntervalSinceReferenceDate
             HStack(spacing: 3) {
                 ForEach(0..<5, id: \.self) { index in
-                    Capsule()
-                        .fill(color)
-                        .frame(width: 3, height: height(index, t))
+                    Capsule().frame(width: 3, height: height(index, t))
                 }
             }
+            .foregroundStyle(phase == .idle || phase == .offline ? AnyShapeStyle(Color.white.opacity(phase == .idle ? 0.8 : 0.3)) : AnyShapeStyle(aurora))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    private var color: Color {
-        switch phase {
-        case .hearing: return orange
-        case .offline: return Color.white.opacity(0.3)
-        default: return .white
         }
     }
 
@@ -183,13 +101,13 @@ private struct Bars: View {
         let shape: [CGFloat] = [0.45, 0.8, 1.0, 0.7, 0.4]
         switch phase {
         case .hearing:
-            return 3 + min(1, level * 3.2) * 13 * shape[index]
-        case .speaking, .thinking, .working:
-            let speed = phase == .speaking ? 7.0 : 3.0
-            let wave = (sin(t * speed + Double(index) * 0.9) + 1) / 2
-            return 3 + CGFloat(wave) * 11 * shape[index]
+            return 3 + min(1, level * 3.2) * 14 * shape[index]
+        case .speaking:
+            return 3 + CGFloat((sin(t * 7 + Double(index) * 0.9) + 1) / 2) * 12 * shape[index]
+        case .thinking, .working:
+            return 3 + CGFloat((sin(t * 3.2 + Double(index) * 0.7) + 1) / 2) * 8 * shape[index]
         default:
-            return 3 + 5 * shape[index]
+            return 3 + 6 * shape[index]
         }
     }
 }

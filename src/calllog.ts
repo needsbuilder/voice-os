@@ -1,4 +1,5 @@
 // 호출 기록: AutoRAG, Qwen, 맥 조작이 일어날 때마다 화면으로 흘려보낸다.
+import { journal } from "./journal";
 
 export type CallKind = "qwen" | "autorag" | "driver";
 
@@ -37,6 +38,7 @@ export function recentCalls(): CallEntry[] {
 export function recordCall(entry: Omit<CallEntry, "id" | "at">): CallEntry {
   const full: CallEntry = { ...entry, id: ++seq, at: Date.now() };
   history.push(full);
+  journal({ t: "call", kind: full.kind, label: full.label, detail: full.detail, command: full.command, ms: full.ms, ok: full.ok, result: full.result });
   if (history.length > 500) history.shift();
   for (const listener of listeners) listener(full);
   return full;

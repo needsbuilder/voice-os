@@ -68,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func buildPanel() {
         guard let screen = NSScreen.main else { return }
-        let size = NSSize(width: 760, height: 330)
+        let size = NSSize(width: 520, height: 90)
         let frame = NSRect(
             x: screen.frame.midX - size.width / 2,
             y: screen.frame.maxY - size.height,
@@ -139,8 +139,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func newConversation() {
         link.send(["type": "reset"])
-        model.beginTurn()
-        model.rest(after: 1)
     }
 
     @objc private func openInspector() {
