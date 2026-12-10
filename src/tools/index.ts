@@ -4,6 +4,7 @@ import { manageApp, runningApps } from "./apps";
 import { codeAgent } from "./code";
 import { useMac } from "./computer";
 import { findFiles } from "./find";
+import { moveFile } from "./move";
 import { writeNote } from "./note";
 import { fillForm } from "./form";
 import { macControl } from "./mac";
@@ -12,7 +13,7 @@ import { openFile, revealInFinder } from "./open";
 import { readFile } from "./read";
 import type { ToolContext, ToolSpec } from "./types";
 
-export const tools: ToolSpec[] = [findFiles, openFile, revealInFinder, readFile, draftMail, fillForm, manageApp, runningApps, macControl, useMac, codeAgent, writeNote];
+export const tools: ToolSpec[] = [findFiles, openFile, revealInFinder, readFile, draftMail, fillForm, manageApp, runningApps, macControl, useMac, codeAgent, writeNote, moveFile];
 
 export function toolDefinitions() {
   return tools.map((tool) => ({

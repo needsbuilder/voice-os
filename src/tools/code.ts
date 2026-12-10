@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { parsedPath } from "../autorag";
+import { parsedPath, retrieve } from "../autorag";
 import { timed } from "../calllog";
 import { ROOT } from "../config";
+import { versionsOf } from "./find";
 import { resolveFile } from "./open";
 import type { ToolSpec } from "./types";
 
@@ -26,7 +27,14 @@ export const codeAgent: ToolSpec = {
     const task = String(args.task ?? "").trim();
     if (!task) return { error: "시킬 일이 비어 있습니다." };
     if (!existsSync(PROJECT)) return { error: `프로젝트 폴더가 없습니다: ${PROJECT}` };
-    const file = args.file ? resolveFile(args.file, ctx) : undefined;
+    let file = args.file ? resolveFile(args.file, ctx) : undefined;
+    if (!file) {
+      // 시킨 말에 내 문서가 언급돼 있으면(예: "내 자기소개서 내용으로") AutoRAG로 찾아 붙인다. 버전이 여럿이면 최신본.
+      const words = task.split(/\s+/).map((word) => word.replace(/[^가-힣a-zA-Z0-9]/g, "")).filter((word) => word.length >= 3);
+      const hits = await retrieve(task, 5).catch(() => []);
+      const hit = hits.find((h) => /\.(hwpx?|pdf|docx?|txt|md)$/i.test(h.name) && words.some((word) => h.name.includes(word.slice(0, 4))));
+      if (hit) file = versionsOf(hit.path)[0]?.path ?? hit.path;
+    }
     // 한글이나 PDF는 Claude Code가 바로 읽기 어렵다. AutoRAG가 Markdown으로 바꿔 둔 본문을 같이 넘긴다.
     const readable = file ? parsedPath(file) : undefined;
     const prompt = file
@@ -51,6 +59,6 @@ export const codeAgent: ToolSpec = {
       },
       () => "Claude Code 시작",
     );
-    return { ok: true, started: "Claude Code", project: basename(PROJECT), task, note: "Claude Code가 터미널에서 일을 시작했다. 끝났다고 말하지 말고, 시켜 놨다고만 말한다." };
+    return { ok: true, started: "Claude Code", project: basename(PROJECT), task, reference: file ? basename(file) : undefined, note: "Claude Code가 터미널에서 일을 시작했다. 끝났다고 말하지 말고, 시켜 놨다고만 말한다." };
   },
 };
