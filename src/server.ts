@@ -126,6 +126,16 @@ const server = Bun.serve({
           speakers.add(ws);
           kernel.appendAudio(msg.data);
           break;
+        case "demo_audio":
+          // 자동 시연 스크립트가 깨진 현장 마이크 대신 깨끗한 음성(PCM)을 직접 커널로 보낸다
+          kernel.appendAudio(msg.data);
+          break;
+        case "shell_do":
+          // 자동 시연 스크립트가 맥 앱(녹화 시작/종료 등)을 제어한다
+          for (const shell of shells) {
+            if (shell.readyState === 1) shell.send(JSON.stringify({ type: "shell", do: String(msg.do ?? "") }));
+          }
+          break;
         case "image":
           kernel.appendImage(msg.data);
           break;
