@@ -116,6 +116,10 @@ const server = Bun.serve({
           // 맥 앱이 알려 주는 자기 상태(마이크 권한, 단축키 등록)
           console.log("shell", JSON.stringify(msg));
           journal({ t: "shell", mic: msg.mic, hotkey: msg.hotkey, note: msg.note });
+          // 깨끗한 화면 녹화를 위해 녹화 시작 시 자동 켜지는 오버레이를 바로 끈다(자막·호출은 journal.jsonl로 편집 시 얹는다)
+          if (typeof msg.note === "string" && msg.note.startsWith("recording take-")) {
+            ws.send(JSON.stringify({ type: "shell", do: "captions" }));
+          }
           break;
         case "audio":
           if (shells.size && !shells.has(ws)) break;
