@@ -13,14 +13,14 @@ const p = (text: string): HwpxBlock => ({ kind: "text", text });
 async function resume(file: string, label: string, when: string, growth: string, motive: string) {
   const path = join(DOCS, file);
   await writeHwpx(BASE, path, [
-    { kind: "title", text: `새벽마켓 서비스기획 지원 자기소개서 (${label})` },
+    { kind: "title", text: `오성전자 서비스기획 지원 자기소개서 (${label})` },
     p("지원자: 김하늘 · 지원 직무: 서비스기획 (경력 3년 이상)"),
     h("1. 지원 동기"),
     p(motive),
     h("2. 직무 경험"),
     p(growth),
     h("3. 입사 후 포부"),
-    p("첫 6개월은 새벽배송 주문 흐름의 이탈 구간을 숫자로 정리하고, 1년 안에 재구매율을 올리는 개선 과제 두 개를 끝까지 책임지겠습니다."),
+    p("첫 6개월은 스마트홈 앱의 기기 등록 흐름에서 이탈 구간을 숫자로 정리하고, 1년 안에 등록 완료율을 올리는 개선 과제 두 개를 끝까지 책임지겠습니다."),
   ]);
   const time = new Date(when);
   utimesSync(path, time, time);
@@ -28,42 +28,42 @@ async function resume(file: string, label: string, when: string, growth: string,
 }
 
 await resume(
-  "자기소개서_새벽마켓_초안.hwpx", "초안", "2026-11-20T21:10:00",
+  "자기소개서_오성전자_초안.hwpx", "초안", "2026-11-20T21:10:00",
   "물류 스타트업에서 3년 동안 주문·배송 화면을 기획했습니다.",
-  "새벽마켓을 매주 쓰는 고객으로서, 장보기 경험을 더 낫게 만들고 싶어 지원합니다.",
+  "오성전자 스마트홈 앱을 매일 쓰는 고객으로서, 기기 연결 경험을 더 낫게 만들고 싶어 지원합니다.",
 );
 await resume(
-  "자기소개서_새벽마켓_최종.hwpx", "최종", "2026-11-28T23:40:00",
+  "자기소개서_오성전자_최종.hwpx", "최종", "2026-11-28T23:40:00",
   "물류 스타트업에서 3년 동안 주문·배송 화면을 기획했습니다. 배송 조회 개편으로 고객센터 문의를 줄였습니다.",
-  "새벽마켓을 매주 쓰는 고객으로서, 품절 대체 상품 안내가 불편했던 경험을 직접 고치고 싶어 지원합니다.",
+  "오성전자 스마트홈 앱을 매일 쓰는 고객으로서, 새 기기를 등록할 때 불편했던 경험을 직접 고치고 싶어 지원합니다.",
 );
 const final = await resume(
-  "자기소개서_새벽마켓_최종_v3(수정).hwpx", "최종 v3 수정", "2026-12-08T22:05:00",
+  "자기소개서_오성전자_최종_v3(수정).hwpx", "최종 v3 수정", "2026-12-08T22:05:00",
   "물류 스타트업에서 3년 동안 주문·배송 화면을 기획했습니다. 배송 조회 개편으로 고객센터 문의를 18% 줄였고, 품절 대체 추천 실험으로 장바구니 이탈을 6%p 낮췄습니다.",
-  "새벽마켓을 매주 쓰는 고객으로서, 품절 대체 상품 안내가 불편했던 경험을 직접 고치고 싶어 지원합니다. 같은 문제를 이전 회사에서 실험으로 풀어 본 경험이 있습니다.",
+  "오성전자 스마트홈 앱을 매일 쓰는 고객으로서, 새 기기를 등록할 때 불편했던 경험을 직접 고치고 싶어 지원합니다. 비슷한 이탈 문제를 이전 회사에서 실험으로 풀어 본 경험이 있습니다.",
 );
 // 내려받다 생긴 똑같은 사본
-const copy = join(DOCS, "자기소개서_새벽마켓_최종_v3(수정) (1).hwpx");
+const copy = join(DOCS, "자기소개서_오성전자_최종_v3(수정) (1).hwpx");
 copyFileSync(final, copy);
 utimesSync(copy, new Date("2026-12-08T22:07:00"), new Date("2026-12-08T22:07:00"));
 
 writeFileSync(
-  join(ROOT, "demo-data", "메일", "이메일_20261201_새벽마켓_채용_서류접수_안내.eml"),
-  `From: 새벽마켓 채용담당 <recruit@saebyeokmarket.example>
+  join(ROOT, "demo-data", "메일", "이메일_20261201_오성전자_채용_서류접수_안내.eml"),
+  `From: 오성전자 채용담당 <recruit@osungelec.example>
 To: 김하늘 <haneul.kim@mail.example>
 Date: Tue, 01 Dec 2026 10:12:00 +0900
-Subject: [새벽마켓] 서비스기획 경력 채용 서류 접수 안내
+Subject: [오성전자] 서비스기획 경력 채용 서류 접수 안내
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
-김하늘 님, 안녕하세요. 새벽마켓 채용담당 이서진입니다.
+김하늘 님, 안녕하세요. 오성전자 채용담당 이서진입니다.
 
 서비스기획 경력 채용에 관심 가져 주셔서 감사합니다.
 서류는 아래와 같이 접수합니다.
 
 1. 제출 서류: 자기소개서(한글 또는 PDF), 경력기술서
-2. 제출 방법: 이 메일 주소(recruit@saebyeokmarket.example)로 회신
+2. 제출 방법: 이 메일 주소(recruit@osungelec.example)로 회신
 3. 마감: 2026년 12월 12일(토) 23시 59분
 4. 결과 안내: 12월 18일(금) 개별 메일
 
