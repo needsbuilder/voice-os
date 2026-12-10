@@ -331,3 +331,4 @@ body.instant *, body.instant { transition: none !important; animation-duration: 
 .cursor-label { color: var(--blue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cursor-action { color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cursor-row.done .cursor-action { color: var(--green); }
+.tools button.rec { color: #fff; background: var(--red); animation: blink 1.4s ease-in-out infinite; }

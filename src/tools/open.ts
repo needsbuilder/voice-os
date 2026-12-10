@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { timed } from "../calllog";
+import { familyKey, versionsOf, type Version } from "./find";
 import type { ToolContext, ToolSpec } from "./types";
 
 async function sh(cmd: string[]): Promise<string> {
@@ -30,19 +31,73 @@ const fileParam = {
   description: "파일 경로(find_files 결과의 path). 비우면 방금 다룬 파일.",
 };
 
+// 사용자의 말이 버전 하나를 딱 집었는지 본다. "초안", "v3", "수정"처럼 한 버전에만 있는 낱말이면 그 버전,
+// "최신", "가장 최근"이면 마지막 수정본. "최종"처럼 여러 버전에 걸친 말은 집지 못한 것으로 본다.
+function pickVersion(versions: Version[], words: string): Version | undefined {
+  const said = words.toLowerCase().replace(/\s+/g, "");
+  if (!said) return undefined;
+  if (/최신|최근|마지막|가장나중/.test(said)) return versions[0];
+  const key = familyKey(versions[0]!.name);
+  const tokensOf = (version: Version) =>
+    basename(version.name)
+      .replace(/\.[^.]+$/, "")
+      .replace(key, "")
+      .toLowerCase()
+      .split(/[_\s()\-]+/)
+      .filter((token) => token.length > 1);
+  const all = versions.map(tokensOf);
+  const matches = versions.filter((_, index) =>
+    all[index]!.some((token) => said.includes(token) && all.every((other, j) => j === index || !other.includes(token))),
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 export const openFile: ToolSpec = {
   name: "open_file",
   description: "파일을 맥의 기본 앱으로 연다. 사용자가 열어 달라, 보여 달라, 띄워 달라고 하면 호출한다.",
-  parameters: { type: "object", properties: { path: fileParam }, required: ["path"] },
+  parameters: {
+    type: "object",
+    properties: {
+      path: fileParam,
+      user_words: {
+        type: "string",
+        description: "사용자가 이 파일을 가리킨 말 그대로. 예: '견적서 최종본', '초안', '응 그걸로'",
+      },
+    },
+    required: ["path", "user_words"],
+  },
   async run(args, ctx) {
-    const path = resolveFile(args.path, ctx);
+    let path = resolveFile(args.path, ctx);
     if (!path || !existsSync(path)) return { error: "파일을 찾지 못했습니다. find_files를 먼저 호출하세요." };
+
+    // 같은 문서의 버전이 여럿이면, 사용자가 버전을 집었거나 되물음에 답한 뒤에만 연다
+    const versions = versionsOf(path);
+    if (versions.length > 1) {
+      const key = familyKey(basename(path));
+      const picked = pickVersion(versions, String(args.user_words ?? ""));
+      const answered = (ctx.offered.get(key) ?? Infinity) < ctx.turn;
+      if (picked) path = picked.path;
+      else if (!answered) {
+        ctx.offered.set(key, ctx.turn);
+        ctx.emit({ type: "versions", versions });
+        return {
+          needs_confirmation: true,
+          note: `'${key}' 문서의 버전이 ${versions.length}개 있어 아직 열지 않았다. 가장 최근 수정본을 날짜와 함께 제안하며 어느 것을 열지 되물어라. identical_copies는 내용이 같은 사본이라 버전으로 세지 않는다.`,
+          versions,
+        };
+      }
+      // 사본을 가리켰으면 원본으로 맞춘다
+      const canonical = versions.find((v) => v.identical_copies?.includes(basename(path!)));
+      if (canonical) path = canonical.path;
+    }
+
     // 평가를 돌릴 때는 창이 앞으로 튀어나오지 않게 뒤에서 연다
-    const cmd = process.env.VOICE_OS_OPEN_BG ? ["open", "-g", path] : ["open", path];
-    await timed("driver", "open", basename(path), () => sh(cmd), () => "열림");
-    ctx.currentFile = path;
-    ctx.emit({ type: "opened", path, name: basename(path) });
-    return { ok: true, opened: basename(path) };
+    const target = path;
+    const cmd = process.env.VOICE_OS_OPEN_BG ? ["open", "-g", target] : ["open", target];
+    await timed("driver", "open", basename(target), () => sh(cmd), () => "열림");
+    ctx.currentFile = target;
+    ctx.emit({ type: "opened", path: target, name: basename(target) });
+    return { ok: true, opened: basename(target) };
   },
 };
 

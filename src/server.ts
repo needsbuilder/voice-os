@@ -1,5 +1,5 @@
 // Voice OS 서버: 브라우저(셸)와 Qwen 실시간 모델(커널) 사이를 잇는다.
-import { readdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { ServerWebSocket } from "bun";
 import { config, ROOT } from "./config";
@@ -45,6 +45,14 @@ const server = Bun.serve({
           (entry) => entry.isFile() && !entry.name.startsWith("."),
         ).length,
       });
+    }
+    // 시연 영상용: 브라우저가 녹화한 조각을 받아 recordings/ 아래 한 파일로 이어 붙인다
+    if (url.pathname === "/api/recording" && req.method === "POST") {
+      const id = (url.searchParams.get("id") ?? "take").replace(/[^\w-]/g, "");
+      const dir = join(ROOT, "recordings");
+      mkdirSync(dir, { recursive: true });
+      appendFileSync(join(dir, `${id}.webm`), new Uint8Array(await req.arrayBuffer()));
+      return Response.json({ ok: true, file: `recordings/${id}.webm` });
     }
     const path = url.pathname === "/" ? "/index.html" : url.pathname;
     if (path.includes("..")) return new Response("bad path", { status: 400 });

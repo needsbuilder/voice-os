@@ -2,6 +2,7 @@
 import { INSTRUCTIONS } from "./kernel";
 import { chat, type ChatMessage } from "./qwen";
 import { runTool, toolDefinitions } from "./tools";
+import { speak } from "./tts";
 import type { ToolContext } from "./tools/types";
 
 type Send = (event: Record<string, unknown>) => void;
@@ -31,7 +32,15 @@ export class TextKernel {
         this.messages.push(message);
         const calls = message.tool_calls ?? [];
         if (!calls.length) {
-          this.toClient({ type: "assistant", text: message.content ?? "", final: true });
+          const answer = (message.content ?? "").replace(/\*\*/g, "");
+          this.toClient({ type: "assistant", text: answer, final: true });
+          const pcm = answer ? await speak(answer) : undefined;
+          if (pcm) {
+            this.toClient({ type: "state", state: "speaking" });
+            for (let at = 0; at < pcm.length; at += 9600) {
+              this.toClient({ type: "audio", data: Buffer.from(pcm.subarray(at, at + 9600)).toString("base64") });
+            }
+          }
           break;
         }
         this.toClient({ type: "state", state: "working" });
@@ -64,6 +73,7 @@ export function summarizeOutput(output: string): string {
       const versions = o.versions?.files?.length;
       return `${o.results.length}개 찾음${versions ? ` · 같은 문서의 버전 ${versions}개` : ""}`;
     }
+    if (o.needs_confirmation) return `버전 ${o.versions?.length ?? ""}개 · 되묻는 중`;
     if (o.answer) return String(o.answer);
     if (o.opened) return `${o.opened} 열림`;
     if (o.revealed) return "Finder에 표시";

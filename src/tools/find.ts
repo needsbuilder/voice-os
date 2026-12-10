@@ -4,7 +4,7 @@ import { identicalCopies, retrieve, type FileHit } from "../autorag";
 import type { ToolSpec } from "./types";
 
 // 견적서_한빛커머스_최종_v3(수정) (1).pdf -> 견적서_한빛커머스
-function familyKey(name: string): string {
+export function familyKey(name: string): string {
   return basename(name, extname(name))
     .replace(/\s*\(\d+\)\s*$/g, "")
     .replace(/\(수정\)|\(최종\)/g, "")
@@ -23,7 +23,7 @@ function formatDate(ms: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-interface Version {
+export interface Version {
   name: string;
   path: string;
   modified: string;
@@ -32,10 +32,10 @@ interface Version {
 
 // 찾은 파일과 같은 폴더에 있는 같은 문서의 다른 버전을 모은다.
 // dupey가 내용이 완전히 같다고 본 파일은 한 버전으로 접고 사본으로만 알려 준다.
-function versionsOf(hit: FileHit): Version[] {
-  const dir = dirname(hit.path);
-  const key = familyKey(hit.name);
-  const ext = extname(hit.name);
+export function versionsOf(filePath: string): Version[] {
+  const dir = dirname(filePath);
+  const key = familyKey(basename(filePath));
+  const ext = extname(filePath);
   try {
     const files = readdirSync(dir)
       .filter((name) => extname(name) === ext && familyKey(name) === key)
@@ -95,8 +95,9 @@ export const findFiles: ToolSpec = {
 
     // 가장 위에 뜬 문서 파일에 버전이 여럿이면 되물어야 한다
     const firstDoc = hits.slice(0, 2).find((hit) => /\.(pdf|hwpx?|docx?|xlsx?|pptx?)$/i.test(hit.name));
-    const versions = firstDoc ? versionsOf(firstDoc) : [];
+    const versions = firstDoc ? versionsOf(firstDoc.path) : [];
     const hasVersions = versions.length > 1;
+    if (hasVersions) ctx.offered.set(familyKey(firstDoc!.name), ctx.turn);
 
     ctx.emit({ type: "results", query, hits: top, versions: hasVersions ? versions : [] });
 

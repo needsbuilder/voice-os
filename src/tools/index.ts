@@ -36,5 +36,5 @@ export async function runTool(name: string, rawArgs: string, ctx: ToolContext): 
 }
 
 export function newToolContext(emit: ToolContext["emit"]): ToolContext {
-  return { lastHits: [], emit };
+  return { lastHits: [], turn: 0, offered: new Map(), emit };
 }

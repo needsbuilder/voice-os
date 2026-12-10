@@ -89,6 +89,9 @@ function handle(event) {
     case "results":
       showFiles(event);
       break;
+    case "versions":
+      showFiles(event);
+      break;
     case "opened":
       markOpened(event.path);
       break;
@@ -243,7 +246,7 @@ function showTool(event) {
 }
 
 function showFiles(event) {
-  const tool = runningTools.findLast((item) => item.key.startsWith("find_files"));
+  const tool = runningTools.findLast((item) => /^(find_files|open_file)/.test(item.key));
   if (!tool || !event.versions?.length) {
     lastFiles = null;
     return;
@@ -368,8 +371,18 @@ function addQwen(call) {
 }
 
 // ---------- 스피커 ----------
+let outGain;
+let recDest;
+
 function ensurePlayCtx() {
-  if (!playCtx) playCtx = new AudioContext({ sampleRate: 24000 });
+  if (!playCtx) {
+    playCtx = new AudioContext({ sampleRate: 24000 });
+    // 모델의 목소리는 스피커와 녹화 양쪽으로 보낸다
+    outGain = playCtx.createGain();
+    outGain.connect(playCtx.destination);
+    recDest = playCtx.createMediaStreamDestination();
+    outGain.connect(recDest);
+  }
   if (playCtx.state === "suspended") playCtx.resume();
   return playCtx;
 }
@@ -384,7 +397,7 @@ function playChunk(base64) {
   for (let i = 0; i < pcm.length; i++) channel[i] = pcm[i] / 0x8000;
   const source = ctx.createBufferSource();
   source.buffer = buffer;
-  source.connect(ctx.destination);
+  source.connect(outGain);
   playHead = Math.max(playHead, ctx.currentTime + 0.04);
   source.start(playHead);
   playHead += buffer.duration;
@@ -405,10 +418,13 @@ function flushPlayback() {
 }
 
 // ---------- 마이크 ----------
+let micStream;
+
 async function startMic() {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
+  micStream = stream;
   captureCtx = new AudioContext({ sampleRate: 16000 });
   await captureCtx.audioWorklet.addModule("/worklet.js");
   const source = captureCtx.createMediaStreamSource(stream);
@@ -468,24 +484,45 @@ function drawMeter() {
 }
 
 // ---------- 화면 보여 주기 ----------
+let displayStream;
 let screenVideo;
 let screenTimer;
+
+// 화면 보기와 시연 녹화가 같은 화면 스트림을 나눠 쓴다
+async function ensureDisplay() {
+  if (displayStream?.active) return displayStream;
+  displayStream = await navigator.mediaDevices.getDisplayMedia({
+    video: { frameRate: 30, width: { ideal: 1920 } },
+    audio: false,
+  });
+  screenVideo = document.createElement("video");
+  screenVideo.srcObject = displayStream;
+  screenVideo.muted = true;
+  await screenVideo.play();
+  displayStream.getVideoTracks()[0].addEventListener("ended", () => {
+    if (sharing) toggleScreen();
+    if (recorder) toggleRecord();
+  });
+  return displayStream;
+}
+
+function releaseDisplay() {
+  if (sharing || recorder) return;
+  for (const track of displayStream?.getTracks() ?? []) track.stop();
+  displayStream = undefined;
+}
 
 async function toggleScreen() {
   if (sharing) {
     sharing = false;
     clearInterval(screenTimer);
-    for (const track of screenVideo?.srcObject?.getTracks() ?? []) track.stop();
     els.screen.classList.remove("on");
+    releaseDisplay();
     renderHint();
     return;
   }
   try {
-    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 2 }, audio: false });
-    screenVideo = document.createElement("video");
-    screenVideo.srcObject = stream;
-    await screenVideo.play();
-    stream.getVideoTracks()[0].addEventListener("ended", () => sharing && toggleScreen());
+    await ensureDisplay();
     sharing = true;
     els.screen.classList.add("on");
     // 말하는 동안에만 1초에 한 장씩 보낸다
@@ -495,6 +532,40 @@ async function toggleScreen() {
     renderHint();
   } catch {}
 }
+
+// ---------- 시연 녹화: 화면 + 내 목소리 + 모델 목소리를 한 파일로 ----------
+let recorder;
+
+async function toggleRecord() {
+  if (recorder) {
+    recorder.stop();
+    recorder = undefined;
+    $("record").classList.remove("rec");
+    releaseDisplay();
+    return;
+  }
+  try {
+    ensurePlayCtx();
+    const display = await ensureDisplay();
+    if (micStream) playCtx.createMediaStreamSource(micStream).connect(recDest);
+    const stream = new MediaStream([...display.getVideoTracks(), ...recDest.stream.getAudioTracks()]);
+    const id = `take-${new Date().toTimeString().slice(0, 8).replaceAll(":", "")}`;
+    let queue = Promise.resolve();
+    recorder = new MediaRecorder(stream, {
+      mimeType: "video/webm;codecs=vp9,opus",
+      videoBitsPerSecond: 10_000_000,
+      audioBitsPerSecond: 128_000,
+    });
+    recorder.ondataavailable = (event) => {
+      if (!event.data.size) return;
+      queue = queue.then(() => fetch(`/api/recording?id=${id}`, { method: "POST", body: event.data }));
+    };
+    recorder.start(1000);
+    $("record").classList.add("rec");
+  } catch {}
+}
+
+$("record").addEventListener("click", toggleRecord);
 
 function sendFrame() {
   if (!sharing || !screenVideo?.videoWidth) return;

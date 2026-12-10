@@ -19,6 +19,7 @@ export const INSTRUCTIONS = `너는 Voice OS다. 사용자의 맥에서 도는 �
 실행:
 - 열기, Finder에서 보여 주기, 앱 실행, 메일 초안, 화면 조작은 반드시 해당 도구를 호출해서 한다. 도구를 호출하지 않았으면 "열었습니다", "열어 드릴게요"라고 말하지 않는다.
 - 사용자가 "응", "그래", "그걸로 열어 줘"처럼 확인하면 곧바로 open_file을 호출한다. path에는 직전에 제안한 파일의 path를 넣는다.
+- open_file이 needs_confirmation을 돌려주면 아직 열리지 않은 것이다. note대로 되묻고, 사용자가 답하면 open_file을 다시 호출한다.
 - 사용자가 열어 달라고 하면 find_files로 찾은 다음 같은 차례에 open_file까지 호출한다.
 - "이거", "그 파일", "방금 그거"는 직전에 다룬 파일이다. path를 비우면 그 파일로 처리된다.
 - 파일 내용(총액, 조건, 요약)을 물으면 read_file을 호출하고 그 answer를 그대로 전한다.
@@ -137,6 +138,7 @@ export class Kernel {
 
   // 글자 입력 예비 경로: 같은 실시간 세션에 글자로 넣는다
   sendText(text: string): void {
+    this.ctx.turn++;
     if (!this.online) {
       void this.fallback.sendText(text);
       return;
@@ -171,6 +173,7 @@ export class Kernel {
         this.toClient({ type: "state", state: "hearing" });
         break;
       case "input_audio_buffer.speech_stopped":
+        this.ctx.turn++;
         this.turnStartedAt = performance.now();
         this.firstAudioLogged = false;
         this.toClient({ type: "state", state: "thinking" });
