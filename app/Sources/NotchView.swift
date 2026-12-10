@@ -1,27 +1,28 @@
 import SwiftUI
 
 /// 노치 상태 바 + 아래로 부드럽게 펼쳐지는 말풍선.
-/// 물리 노치는 화면 정중앙(notchWidth)에 고정하고, 왼쪽 귀에 마스코트, 오른쪽 귀에 현재 상태("듣는 중", "작업 중", "답하는 중")를 띄운다.
+/// 노치 폭은 항상 고정하고, 상태마다 색깔과 고유 애니메이션(파동·바운스·회전 링·이퀄라이저)을 다르게 보여 준다.
 struct NotchView: View {
     @ObservedObject var model: HUDModel
     let notchWidth: CGFloat
     let barHeight: CGFloat
     static let ear: CGFloat = 32
     private let mascotSize: CGFloat = 24
-    // 노치 크기를 늘었다 줄었다 하지 않게 항상 같은 폭으로 고정한다
+    // 노치 크기가 들쑥날쑥하지 않게 항상 같은 폭으로 고정
     private let leftEar: CGFloat = 52
-    private let rightEar: CGFloat = 82
+    private let rightEar: CGFloat = 92
 
     private var active: Bool { model.phase != .idle && !model.activity.isEmpty }
     private var statusText: String { active ? model.activity : "대기 중" }
 
     private var statusColor: Color {
         switch model.phase {
-        case .hearing: return Color(red: 0.22, green: 0.87, blue: 0.56)
-        case .thinking, .working: return Color(red: 0.68, green: 0.58, blue: 1.0)
-        case .speaking: return Color(red: 0.38, green: 0.72, blue: 1.0)
-        case .offline: return Color(white: 0.55)
-        case .idle: return Color(white: 0.45)
+        case .hearing: return Color(red: 0.14, green: 0.90, blue: 0.55)   // 에메랄드 민트
+        case .thinking: return Color(red: 1.00, green: 0.76, blue: 0.22)  // 앰버 골드
+        case .working: return Color(red: 0.68, green: 0.52, blue: 1.00)   // 일렉트릭 바이올렛
+        case .speaking: return Color(red: 0.24, green: 0.76, blue: 1.00)  // 스카이 블루
+        case .offline: return Color(red: 0.98, green: 0.45, blue: 0.52)   // 코랄 레드
+        case .idle: return Color(white: 0.50)                             // 차분한 회색
         }
     }
 
@@ -35,8 +36,8 @@ struct NotchView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.spring(response: 0.32, dampingFraction: 0.82), value: model.phase)
-        .animation(.spring(response: 0.32, dampingFraction: 0.82), value: model.bubbleVisible)
+        .animation(.spring(response: 0.30, dampingFraction: 0.82), value: model.phase)
+        .animation(.spring(response: 0.30, dampingFraction: 0.82), value: model.bubbleVisible)
         .animation(.easeOut(duration: 0.16), value: model.activity)
     }
 
@@ -46,12 +47,10 @@ struct NotchView: View {
             let compactWidth = notchWidth + Self.ear * 2
             let pose = model.choreographer.pose(
                 phase: model.phase, level: model.level, time: t, width: compactWidth, ear: Self.ear)
-            let ground = barHeight / 2 + 2
-
-            // 물리 노치를 정중앙에 고정하기 위해 양쪽 귀를 같은 최대 폭 슬롯에 대칭 배치
             let slotSide: CGFloat = 104
+
             ZStack(alignment: .top) {
-                // 검은 노치 배경 (가운데 notchWidth는 고정, 좌우 귀만 바깥으로 확장)
+                // 검은 노치 배경 + 활성 시 상태 색의 은은한 하단 엣지 글로우
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
                         .frame(width: slotSide - leftEar)
@@ -60,15 +59,25 @@ struct NotchView: View {
                         bottomTrailingRadius: 11, topTrailingRadius: 0, style: .continuous
                     )
                     .fill(Color.black)
+                    .overlay(
+                        UnevenRoundedRectangle(
+                            topLeadingRadius: 0, bottomLeadingRadius: 11,
+                            bottomTrailingRadius: 11, topTrailingRadius: 0, style: .continuous
+                        )
+                        .strokeBorder(
+                            active ? statusColor.opacity(0.45) : Color.clear,
+                            lineWidth: 1
+                        )
+                    )
                     .frame(width: leftEar + notchWidth + rightEar, height: barHeight)
                     Spacer(minLength: 0)
                         .frame(width: slotSide - rightEar)
                 }
                 .frame(width: slotSide * 2 + notchWidth, height: barHeight)
 
-                // 항상 왼쪽 귀에 마스코트(+파형), 오른쪽 귀에 상태 점 + 라벨을 고정 배치한다
+                // 항상 왼쪽 귀에 마스코트(+듣는 중 파형), 오른쪽 귀에 상태별 고유 애니메이션 + 라벨
                 HStack(spacing: 0) {
-                    // 왼쪽 귀 (노치 왼쪽 벽에 밀착)
+                    // 왼쪽 귀
                     HStack(spacing: 5) {
                         Spacer(minLength: 0)
                         if model.phase == .hearing {
@@ -96,17 +105,12 @@ struct NotchView: View {
                     Color.clear
                         .frame(width: notchWidth, height: barHeight)
 
-                    // 오른쪽 귀 (노치 오른쪽 벽에 밀착): 상태 점 + 한국어 상태 라벨
+                    // 오른쪽 귀: 상태별 고유 애니메이션 + 상태 색 텍스트
                     HStack(spacing: 6) {
-                        let pulse = 0.55 + 0.45 * sin(t * 5.2)
-                        Circle()
-                            .fill(statusColor)
-                            .frame(width: 7, height: 7)
-                            .shadow(color: active ? statusColor.opacity(0.8) : .clear, radius: 3)
-                            .opacity(active ? (model.phase == .offline ? 0.5 : pulse) : 0.45)
+                        StatusIndicator(phase: model.phase, level: model.level, time: t, color: statusColor)
                         Text(statusText)
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white.opacity(active ? 0.95 : 0.45))
+                            .foregroundStyle(active ? statusColor.opacity(0.95) : Color.white.opacity(0.42))
                             .lineLimit(1)
                         Spacer(minLength: 0)
                     }
@@ -125,7 +129,7 @@ struct NotchView: View {
                 HStack(spacing: 6) {
                     Text("“\(model.userText)”")
                         .font(.system(size: model.replyText.isEmpty ? 14 : 12.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(model.replyText.isEmpty ? 0.9 : 0.6))
+                        .foregroundStyle(.white.opacity(model.replyText.isEmpty ? 0.92 : 0.62))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                     if !model.engineTag.isEmpty && !model.replyText.isEmpty {
@@ -158,10 +162,84 @@ struct NotchView: View {
                 .fill(Color(red: 0.07, green: 0.07, blue: 0.08).opacity(0.93))
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                        .strokeBorder(active ? statusColor.opacity(0.32) : Color.white.opacity(0.14), lineWidth: 1)
                 )
                 .shadow(color: .black.opacity(0.38), radius: 18, x: 0, y: 8)
         )
+    }
+}
+
+/// 상태별 고유 애니메이션 인디케이터 (16x14 고정 슬롯)
+private struct StatusIndicator: View {
+    let phase: Phase
+    let level: CGFloat
+    let time: Double
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            switch phase {
+            case .hearing:
+                // 민트 동심원 레이더 파동
+                let p = (time * 1.35).truncatingRemainder(dividingBy: 1.0)
+                Circle()
+                    .stroke(color.opacity(1.0 - p), lineWidth: 1.5)
+                    .frame(width: 6 + 9 * p, height: 6 + 9 * p)
+                Circle()
+                    .fill(color)
+                    .frame(width: 6.5, height: 6.5)
+                    .shadow(color: color.opacity(0.9), radius: 3)
+
+            case .thinking:
+                // 앰버 점 3개 순차 바운스
+                HStack(spacing: 2.5) {
+                    ForEach(0..<3, id: \.self) { i in
+                        let y = -abs(sin(time * 5.5 - Double(i) * 0.7)) * 4.0
+                        Circle()
+                            .fill(color)
+                            .frame(width: 3.5, height: 3.5)
+                            .offset(y: y + 1.5)
+                    }
+                }
+
+            case .working:
+                // 바이올렛 회전 스피너 링
+                Circle()
+                    .trim(from: 0.08, to: 0.78)
+                    .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .frame(width: 11, height: 11)
+                    .rotationEffect(.degrees((time * 320).truncatingRemainder(dividingBy: 360)))
+                    .shadow(color: color.opacity(0.7), radius: 2)
+
+            case .speaking:
+                // 스카이 블루 4칸 이퀄라이저 막대
+                HStack(spacing: 1.8) {
+                    ForEach(0..<4, id: \.self) { i in
+                        let wave = 0.25 + 0.75 * abs(sin(time * 8.5 + Double(i) * 1.1))
+                        Capsule()
+                            .fill(color)
+                            .frame(width: 2.2, height: CGFloat(3.5 + 9.0 * wave))
+                    }
+                }
+
+            case .offline:
+                // 코랄 느린 깜빡임
+                let blink = 0.3 + 0.7 * abs(sin(time * 2.4))
+                Circle()
+                    .fill(color)
+                    .frame(width: 6.5, height: 6.5)
+                    .opacity(blink)
+
+            case .idle:
+                // 대기 중 은은한 숨쉬기 점
+                let breathe = 0.28 + 0.22 * sin(time * 1.8)
+                Circle()
+                    .fill(color)
+                    .frame(width: 6, height: 6)
+                    .opacity(breathe)
+            }
+        }
+        .frame(width: 16, height: 14)
     }
 }
 
