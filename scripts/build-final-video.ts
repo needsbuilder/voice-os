@@ -95,17 +95,19 @@ async function run(cmd: string[], label: string) {
 function stageHtml(scene: SceneSpec): string {
   const pillColor = (kind: string) =>
     kind === "qwen"
-      ? { dot: "#A78BFA", text: "#DDD6FE" }
+      ? { dot: "#E5E7EB", text: "#FFFFFF" }
       : kind === "autorag"
-        ? { dot: "#34D399", text: "#A7F3D0" }
-        : { dot: "#60A5FA", text: "#BFDBFE" };
+        ? { dot: "#D1D5DB", text: "#FFFFFF" }
+        : { dot: "#9CA3AF", text: "#E5E7EB" };
 
   const pills = scene.tags
     .map((t) => {
       const c = pillColor(t.kind);
-      return `<div class="pill"><span class="dot" style="background:${c.dot};box-shadow:0 0 8px ${c.dot}"></span><span class="k" style="color:${c.text}">${t.label}</span><span class="v">${t.value}</span></div>`;
+      return `<div class="pill"><span class="dot" style="background:${c.dot}"></span><span class="k" style="color:${c.text}">${t.label}</span><span class="v">${t.value}</span></div>`;
     })
     .join("");
+
+  const miniMascot = `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#F5F2F0" d="M2 0h1v1h1v1h1v1h6V2h1V1h1V0h1v1h1v1h1v14h-3v-1h-1v-1H4v1H3v1H0V2h1V1h1V0z"/><rect x="2" y="5" width="12" height="7" fill="#111"/><rect x="10" y="13" width="4" height="1" fill="#111"/><rect x="5" y="6" width="1" height="2" fill="#F5F2F0"/><rect x="10" y="6" width="1" height="2" fill="#F5F2F0"/><rect x="6" y="10" width="4" height="1" fill="#F5F2F0"/></svg>`;
 
   return `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><style>
@@ -114,10 +116,7 @@ function stageHtml(scene: SceneSpec): string {
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: 1920px; height: 1080px; overflow: hidden; font-family: 'Paperlogy', -apple-system, sans-serif; }
 body {
-  background:
-    radial-gradient(1200px 640px at 18% 0%, rgba(99, 102, 241, 0.26), transparent 60%),
-    radial-gradient(900px 580px at 86% 100%, rgba(236, 72, 153, 0.20), transparent 62%),
-    linear-gradient(155deg, #0b0d14 0%, #111522 52%, #0d1018 100%);
+  background: linear-gradient(165deg, #111215 0%, #17191e 55%, #0e0f12 100%);
   position: relative;
   color: #f8fafc;
 }
@@ -125,12 +124,11 @@ body {
   position: absolute; top: 0; left: ${VID_X}px; width: ${VID_W}px; height: ${VID_Y}px;
   display: flex; align-items: center; justify-content: space-between;
 }
-.brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; color: rgba(255,255,255,0.92); }
-.brand-dot { width: 9px; height: 9px; border-radius: 99px; background: linear-gradient(135deg, #818cf8, #f472b6); }
+.brand { display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; color: rgba(255,255,255,0.92); }
 .scene-head { display: flex; align-items: center; gap: 12px; }
 .scene-badge {
-  font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: #c7d2fe;
-  background: rgba(129, 140, 248, 0.16); border: 1px solid rgba(165, 180, 252, 0.28);
+  font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: #e5e7eb;
+  background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.16);
   padding: 4px 10px; border-radius: 999px;
 }
 .scene-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: rgba(255,255,255,0.95); }
@@ -151,14 +149,14 @@ body {
   padding: 9px 16px; border-radius: 999px;
   font-size: 15px;
 }
-.dot { width: 8px; height: 8px; border-radius: 99px; }
+.dot { width: 7px; height: 7px; border-radius: 99px; }
 .k { font-weight: 700; }
-.v { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13.5px; color: rgba(255,255,255,0.82); }
+.v { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13.5px; color: rgba(255,255,255,0.78); }
 </style></head>
 <body>
   <div class="top">
     <div class="scene-head"><span class="scene-badge">${scene.badge}</span><span class="scene-title">${scene.title}</span></div>
-    <div class="brand"><span class="brand-dot"></span>Voice OS</div>
+    <div class="brand">${miniMascot}<span>Voice OS</span></div>
   </div>
   <div class="frame-shadow"></div>
   <div class="bottom">${pills}</div>
@@ -260,9 +258,9 @@ async function main() {
     rendered.push(await buildScene(s, maskPng));
   }
 
-  // 도입 카드 + 3장면 + 구조 카드 + 마무리 카드 이어 붙이기
+  // 마스코트 번개 오프닝(9.4s) + 3장면 + 구조 카드 + 마무리 카드 이어 붙이기
   const parts = [
-    join(ROOT, "video", "out", "intro.mp4"),
+    join(ROOT, "tmp", "video", "mascot-intro.mp4"),
     ...rendered,
     join(ROOT, "video", "out", "arch.mp4"),
     join(ROOT, "video", "out", "outro.mp4"),

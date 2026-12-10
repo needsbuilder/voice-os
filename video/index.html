@@ -24,15 +24,11 @@
         --paper: #f1f1ef;
         --sheet: #fbfbfa;
         --ink: #1d1d1b;
-        --dim: #8b8b87;
+        --dim: #7a7a76;
         --line: #dcdcd8;
-        --accent: #e5602a;
-        --wall:
-          radial-gradient(75% 60% at 100% 100%, #f06f52 0%, rgba(240, 111, 82, 0.55) 38%, rgba(240, 111, 82, 0) 72%),
-          radial-gradient(70% 50% at 0% 100%, #dd97b9 0%, rgba(221, 151, 185, 0) 70%),
-          radial-gradient(60% 55% at 22% 0%, #8f98f0 0%, rgba(143, 152, 240, 0) 75%),
-          linear-gradient(165deg, #a2a8f1 0%, #b7b1ee 42%, #c4abe0 68%, #d79fbf 100%);
-        --icon: linear-gradient(150deg, #6f8bff 0%, #a47bff 55%, #f77fb8 100%);
+        --accent: #1d1d1b;
+        --wall: linear-gradient(165deg, #111215 0%, #17191e 55%, #0e0f12 100%);
+        --icon: #111111;
       }
       * {
         margin: 0;
@@ -138,34 +134,34 @@
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="47.7" data-width="1920" data-height="1080">
-      <div id="stage" class="clip" data-start="0" data-duration="47.7" data-track-index="0" data-track-kind="graphics">
+    <div id="root" data-composition-id="main" data-start="0" data-duration="49.3" data-width="1920" data-height="1080">
+      <div id="stage" class="clip" data-start="0" data-duration="49.3" data-track-index="0" data-track-kind="graphics">
         <div class="vo-wall"></div>
         <div class="vo-panel"></div>
       </div>
 
       <div id="head-intro" class="clip vo-head" data-layout-ignore data-start="0" data-duration="22.3" data-track-index="1" style="z-index: 2">Voice OS <span>~/소개</span></div>
-      <div id="head-arch" class="clip vo-head" data-layout-ignore data-start="22.3" data-duration="16.4" data-track-index="1" style="z-index: 2">Voice OS <span>~/구조</span></div>
-      <div id="head-outro" class="clip vo-head" data-layout-ignore data-start="38.7" data-duration="9" data-track-index="1" style="z-index: 2">Voice OS <span>~/다음</span></div>
+      <div id="head-arch" class="clip vo-head" data-layout-ignore data-start="22.3" data-duration="18.0" data-track-index="1" style="z-index: 2">Voice OS <span>~/구조</span></div>
+      <div id="head-outro" class="clip vo-head" data-layout-ignore data-start="40.3" data-duration="9" data-track-index="1" style="z-index: 2">Voice OS <span>~/다음</span></div>
 
       <!-- intro 0 - 22.3 -->
       <div id="intro-s1" data-composition-id="intro-s1" data-composition-src="compositions/intro-s1.html" data-start="0" data-duration="3.7" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3"></div>
       <div id="intro-s2" data-composition-id="intro-s2" data-composition-src="compositions/intro-s2.html" data-start="3.7" data-duration="8" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3"></div>
       <div id="intro-s3" data-composition-id="intro-s3" data-composition-src="compositions/intro-s3.html" data-start="11.7" data-duration="3.2" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3"></div>
       <div id="intro-s4" data-composition-id="intro-s4" data-composition-src="compositions/intro-s4.html" data-start="14.9" data-duration="7.4" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3"></div>
-      <!-- arch 22.3 - 38.7 -->
-      <div id="arch" data-composition-id="arch" data-composition-src="compositions/arch.html" data-start="22.3" data-duration="16.4" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3"></div>
-      <!-- outro 38.7 - 47.7 -->
-      <div id="outro" data-composition-id="outro" data-composition-src="compositions/outro.html" data-start="38.7" data-duration="9" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3"></div>
+      <!-- arch 22.3 - 40.3 -->
+      <div id="arch" data-composition-id="arch" data-composition-src="compositions/arch.html" data-start="22.3" data-duration="18.0" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3"></div>
+      <!-- outro 40.3 - 49.3 -->
+      <div id="outro" data-composition-id="outro" data-composition-src="compositions/outro.html" data-start="40.3" data-duration="9" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3"></div>
 
       <audio id="vo-intro-1" class="clip" src="assets/audio/intro-1.wav" data-start="0.4" data-duration="3.12" data-track-index="3" data-volume="1"></audio>
       <audio id="vo-intro-2" class="clip" src="assets/audio/intro-2.wav" data-start="3.82" data-duration="7.68" data-track-index="3" data-volume="1"></audio>
       <audio id="vo-intro-3a" class="clip" src="assets/audio/intro-3a.wav" data-start="11.8" data-duration="2.16" data-track-index="3" data-volume="1"></audio>
       <audio id="vo-intro-3b" class="clip" src="assets/audio/intro-3b.wav" data-start="14.96" data-duration="6.48" data-track-index="3" data-volume="1"></audio>
-      <audio id="vo-arch-1" class="clip" src="assets/audio/arch-1.wav" data-start="22.7" data-duration="1.92" data-track-index="3" data-volume="1"></audio>
-      <audio id="vo-arch-2" class="clip" src="assets/audio/arch-2.wav" data-start="24.92" data-duration="7.84" data-track-index="3" data-volume="1"></audio>
-      <audio id="vo-arch-3" class="clip" src="assets/audio/arch-3.wav" data-start="33.06" data-duration="4.8" data-track-index="3" data-volume="1"></audio>
-      <audio id="vo-outro-1" class="clip" src="assets/audio/outro-1.wav" data-start="39.1" data-duration="6.56" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo-arch-1" class="clip" src="assets/audio/arch-1.wav" data-start="22.6" data-duration="4.08" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo-arch-2" class="clip" src="assets/audio/arch-2.wav" data-start="26.9" data-duration="8.24" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo-arch-3" class="clip" src="assets/audio/arch-3.wav" data-start="35.35" data-duration="4.56" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo-outro-1" class="clip" src="assets/audio/outro-1.wav" data-start="40.7" data-duration="6.88" data-track-index="3" data-volume="1"></audio>
     </div>
     <script>
       window.__timelines = window.__timelines || {};
