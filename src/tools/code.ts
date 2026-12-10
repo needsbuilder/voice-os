@@ -1,32 +1,31 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { parsedPath, retrieve } from "../autorag";
 import { timed } from "../calllog";
-import { ROOT } from "../config";
 import { versionsOf } from "./find";
 import { resolveFile } from "./open";
 import type { ToolSpec } from "./types";
 
-// Claude Code가 일할 폴더. 따로 정하지 않으면 저장소의 연습용 프로젝트.
-const PROJECT = process.env.VOICE_OS_CODE_DIR ?? join(ROOT, "demo-project");
+// Claude Code가 일할 폴더. 이 저장소를 건드리지 않게 홈 아래 따로 둔다.
+const PROJECT = process.env.VOICE_OS_CODE_DIR ?? join(homedir(), "voice-os-demo");
 
 export const codeAgent: ToolSpec = {
   name: "code_agent",
   description:
-    "터미널을 열어 Claude Code를 켜고 코딩 일을 시킨다. 사용자가 클로드 코드에게 시켜 달라, 웹사이트나 기능을 만들어 달라, 코드를 고쳐 달라고 하면 호출한다. 사용자가 어떤 문서 내용으로 만들라고 하면 find_files로 그 문서를 찾아 path를 file에 넣는다.",
+    "터미널을 열어 Claude Code를 켜고 코딩 일을 시킨다. 사용자가 클로드 코드에게 시켜 달라, 웹사이트나 기능을 만들어 달라, 코드를 고쳐 달라고 하면 되묻지 말고 바로 호출한다. '내 자기소개서 내용으로'처럼 사용자의 문서가 언급되면 이 도구가 알아서 AutoRAG로 그 문서를 찾아 붙이므로 먼저 찾을 필요가 없다.",
   parameters: {
     type: "object",
     properties: {
       task: { type: "string", description: "Claude Code에게 시킬 일. 사용자가 말한 내용을 빠짐없이 한국어로." },
-      file: { type: "string", description: "참고하라고 넘길 파일 경로(find_files 결과의 path). 선택." },
+      file: { type: "string", description: "참고하라고 넘길 파일 경로. 이미 알고 있을 때만 넣는다. 모르면 비워 둔다." },
     },
     required: ["task"],
   },
   async run(args, ctx) {
     const task = String(args.task ?? "").trim();
     if (!task) return { error: "시킬 일이 비어 있습니다." };
-    if (!existsSync(PROJECT)) return { error: `프로젝트 폴더가 없습니다: ${PROJECT}` };
+    mkdirSync(PROJECT, { recursive: true });
     let file = args.file ? resolveFile(args.file, ctx) : undefined;
     if (!file) {
       // 시킨 말에 내 문서가 언급돼 있으면(예: "내 자기소개서 내용으로") AutoRAG로 찾아 붙인다. 버전이 여럿이면 최신본.

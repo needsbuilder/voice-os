@@ -27,7 +27,7 @@
 
 - 3번을 다시 하려면 `demo-data/문서`에서 `2027_예비창업패키지_사업계획서_양식.hwpx`와 `…_작성본.hwpx`를 지운다(양식 원본은 `demo-inbox`에 남아 있다).
 - 메뉴의 "새 대화"를 누르고 처음부터 한다.
-- 열린 한글, Mail 작성 창, 메모, 터미널을 닫는다. `demo-project/index.html`을 Claude Code가 고쳤으면 `git checkout demo-project`로 되돌린다.
+- 열린 한글, Mail 작성 창, 메모, 터미널을 닫는다. Claude Code가 만든 것은 `~/voice-os-demo`에 있다. 다시 찍기 전에 비운다.
 
 ## 조립
 
