@@ -5,6 +5,12 @@ const port = process.env.PORT ?? "4173";
 const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
 let audioBytes = 0;
 let sent = false;
+// 코어는 대화 하나를 붙들고 있으니, 새 대화로 시작한다 (SMOKE_KEEP=1이면 이어서)
+let fresh = !!process.env.SMOKE_KEEP;
+ws.addEventListener("open", () => {
+  ws.send(JSON.stringify({ type: "hello", audio: true }));
+  if (!fresh) ws.send(JSON.stringify({ type: "reset" }));
+});
 const started = performance.now();
 const stamp = () => `${((performance.now() - started) / 1000).toFixed(1)}s`;
 
@@ -15,6 +21,10 @@ ws.addEventListener("message", (message) => {
     return;
   }
   if (event.type === "calls") return;
+  if (event.type === "state" && !fresh) {
+    if (event.state === "ready") fresh = true;
+    return;
+  }
   if (event.type === "state") {
     if ((event.state === "listening" || event.state === "offline") && !sent) {
       sent = true;

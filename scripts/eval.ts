@@ -87,7 +87,13 @@ async function runSession(cases: Case[], offset: number): Promise<Result[]> {
     if (event.type === "state") state = event.state;
     events.push({ ...event, _at: performance.now() });
   });
+  // 세션마다 새 대화로 시작한다
+  await new Promise((resolve) => ws.addEventListener("open", resolve, { once: true }));
+  ws.send(JSON.stringify({ type: "reset" }));
+  while (state !== "ready") await sleep(50);
   while (state !== "listening") await sleep(50);
+  ws.send(JSON.stringify({ type: "mode", pushToTalk: false }));
+  await sleep(300);
   // EVAL_PTT=1이면 눌러서 말하기(서버 VAD 없이 직접 끊기)로 잰다
   const PTT = !!process.env.EVAL_PTT;
   if (PTT) {

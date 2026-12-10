@@ -41,6 +41,7 @@ const cdp = (method: string, params: object = {}) =>
   });
 const evaluate = (expression: string) => cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
 
+await fetch(`http://127.0.0.1:${process.env.PORT ?? "4173"}/api/reset`, { method: "POST" });
 await cdp("Page.enable");
 await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 2, mobile: false });
 await cdp("Page.navigate", { url: `http://127.0.0.1:${process.env.PORT ?? "4173"}/?live` });
