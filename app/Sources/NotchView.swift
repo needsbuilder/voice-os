@@ -26,7 +26,7 @@ struct NotchView: View {
     var body: some View {
         VStack(spacing: 8) {
             notchBar
-            if model.bubbleVisible && (!model.replyText.isEmpty || !model.userText.isEmpty || active) {
+            if model.bubbleVisible && (!model.replyText.isEmpty || !model.userText.isEmpty) {
                 speechBubble
                     .transition(.opacity.combined(with: .move(edge: .top)).combined(with: .scale(scale: 0.95, anchor: .top)))
             }
@@ -128,16 +128,14 @@ struct NotchView: View {
 
     private var speechBubble: some View {
         VStack(alignment: .center, spacing: 6) {
-            if !model.userText.isEmpty || !model.engineTag.isEmpty {
+            if !model.userText.isEmpty {
                 HStack(spacing: 6) {
-                    if !model.userText.isEmpty {
-                        Text("“\(model.userText)”")
-                            .font(.system(size: 12.5, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.62))
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
-                    }
-                    if !model.engineTag.isEmpty {
+                    Text("“\(model.userText)”")
+                        .font(.system(size: model.replyText.isEmpty ? 14 : 12.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(model.replyText.isEmpty ? 0.9 : 0.6))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                    if !model.engineTag.isEmpty && !model.replyText.isEmpty {
                         Text(model.engineTag)
                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(Color(red: 0.76, green: 0.70, blue: 1.0))
@@ -157,25 +155,11 @@ struct NotchView: View {
                     .lineSpacing(3)
                     .lineLimit(4)
                     .fixedSize(horizontal: false, vertical: true)
-            } else if model.phase == .hearing {
-                HStack(spacing: 7) {
-                    Circle().fill(statusColor).frame(width: 6, height: 6)
-                    Text(model.userText.isEmpty ? "듣고 있어요..." : "계속 말씀하세요...")
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.88))
-                }
-            } else if active {
-                HStack(spacing: 7) {
-                    Circle().fill(statusColor).frame(width: 6, height: 6)
-                    Text("\(model.activity)...")
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.9))
-                }
             }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
-        .frame(minWidth: 220, maxWidth: 420, alignment: .center)
+        .frame(minWidth: 200, maxWidth: 420, alignment: .center)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(Color(red: 0.07, green: 0.07, blue: 0.08).opacity(0.93))
