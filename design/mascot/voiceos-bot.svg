@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
+  <!-- Voice OS 마스코트: 귀가 달린 꼬마 맥. 앱(app/Sources/Mascot.swift)과 같은 좌표로 그렸다. -->
+  <g fill="#8c7aff" stroke="#8c7aff" stroke-width="7" stroke-linejoin="round">
+    <path d="M20 33 L25 11 L43 29 Z"/>
+    <path d="M80 33 L75 11 L57 29 Z"/>
+  </g>
+  <g fill="#8c7aff">
+    <rect x="11" y="26" width="78" height="57" rx="18"/>
+    <rect x="25" y="79" width="15" height="13" rx="5.5"/>
+    <rect x="60" y="79" width="15" height="13" rx="5.5"/>
+  </g>
+  <g fill="#fff">
+    <rect x="33" y="44.5" width="10" height="19" rx="5" transform="rotate(9 38 54)"/>
+    <rect x="57" y="44.5" width="10" height="19" rx="5" transform="rotate(9 62 54)"/>
+  </g>
+</svg>

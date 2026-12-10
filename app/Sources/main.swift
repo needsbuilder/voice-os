@@ -79,18 +79,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func installSingleKey() {
-        guard keyMonitor == nil, AXIsProcessTrusted() else { return }
+        // 조합 키의 변화(flagsChanged)는 권한 없이도 들어오는 경우가 많다. 일단 걸어 두고 본다.
+        guard keyMonitor == nil else { return }
         keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
             guard event.keyCode == 61 else { return } // 오른쪽 Option
             let down = event.modifierFlags.contains(.option)
             DispatchQueue.main.async { self?.talk(down) }
         }
         keyTimer?.invalidate()
-        reportStatus("single key ready")
     }
 
     private func reportStatus(_ note: String = "") {
-        link.send(["type": "status", "mic": micState, "hotkey": hotkeyOK, "note": note])
+        link.send([
+            "type": "status", "mic": micState, "hotkey": hotkeyOK,
+            "singleKey": keyMonitor != nil, "accessibility": AXIsProcessTrusted(), "note": note,
+        ])
     }
 
     func applicationWillTerminate(_ notification: Notification) {
