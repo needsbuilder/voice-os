@@ -68,7 +68,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func buildPanel() {
         guard let screen = NSScreen.main else { return }
-        let size = NSSize(width: 520, height: 90)
+        // 메뉴 막대 높이만큼만 차지한다. 그 아래 화면은 건드리지 않는다.
+        var notchWidth: CGFloat = 6
+        var barHeight: CGFloat = NSStatusBar.system.thickness
+        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+            notchWidth = screen.frame.width - left.width - right.width
+            barHeight = max(screen.safeAreaInsets.top, barHeight)
+        }
+        let size = NSSize(width: notchWidth + 140, height: barHeight)
         let frame = NSRect(
             x: screen.frame.midX - size.width / 2,
             y: screen.frame.maxY - size.height,
@@ -83,15 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.ignoresMouseEvents = true
         panel.isMovable = false
 
-        // 노치가 있는 화면이면 그 크기에 맞추고, 없으면 메뉴 막대 높이의 작은 섬으로 둔다
-        var notchWidth: CGFloat = 190
-        var notchHeight: CGFloat = max(screen.safeAreaInsets.top, 30)
-        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
-            notchWidth = screen.frame.width - left.width - right.width
-        } else {
-            notchHeight = NSStatusBar.system.thickness + 4
-        }
-        let view = NotchView(model: model, notchWidth: notchWidth, notchHeight: notchHeight)
+        let view = NotchView(model: model, notchWidth: notchWidth, barHeight: barHeight)
         panel.contentView = NSHostingView(rootView: view)
         panel.setFrame(frame, display: true)
         panel.orderFrontRegardless()
