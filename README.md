@@ -1,10 +1,25 @@
-# Voice OS
+<div align="center">
+  <img src="design/mascot/voiceos-icon.png" alt="Voice OS Mascot" width="96" />
+  <h1>Voice OS</h1>
+  <p><b>말로 대화하면 내 PC의 파일·카톡·메일을 AutoRAG로 찾아, 실제 맥에서 실행하는 음성 계층</b></p>
+  <p>
+    <a href="https://youtu.be/aBeQy48FWfk"><b>▶ 시연 영상 보기 (YouTube, 2분 16초)</b></a>
+    &nbsp;·&nbsp;
+    <span>Build with Qwen: AutoRAG Hackathon 2026 자유 아이디어 트랙</span>
+  </p>
+</div>
 
-**말로 대화하면 내 PC의 파일·카톡·메일을 AutoRAG로 찾아, 실제 맥에서 실행하는 음성 계층.**
+> "안녕! 난 **Voice OS**야. 내 머리는 **Qwen 실시간 모델**, 파일 찾기는 **AutoRAG**가 맡아 줘.  
+> 평소엔 맥북 노치에 조용히 숨어 있다가, 말만 하면 찾고 실행까지 내가 다 해 줄게!"
 
-창이 없습니다. 독에도 뜨지 않고 뒤에서 돌며, 보이는 것은 화면 맨 위 노치뿐입니다. 단축키를 누른 채 말하면 노치 오른쪽에 상태별 애니메이션(`듣는 중`, `생각 중`, `찾는 중`, `옮기는 중`, `작성 중`, `답하는 중`)이 표시되고, 노치 아래 다크 글라스 말풍선으로 들은 말과 답변, 사용 중인 엔진(`AutoRAG`, `CUA Drag`, `Qwen`)을 보여 준 뒤 다시 접힙니다.
+<p align="center">
+  <img src="docs/preview-intro.jpg" alt="Voice OS 마스코트 오프닝" width="49%" />
+  <img src="docs/preview-demo.jpg" alt="Voice OS 시연 화면" width="49%" />
+</p>
 
-Build with Qwen: AutoRAG Hackathon 2026 본선(2026-12-10) 자유 아이디어 트랙 출품작입니다. 모든 코드는 대회 당일 이 저장소에서 처음부터 썼습니다.
+창이 없습니다. 독에도 뜨지 않고 뒤에서 돌며, 보이는 것은 화면 맨 위 노치와 도트 꼬마 맥 마스코트뿐입니다. 단축키(오른쪽 `⌥` 또는 `⌃⌥Space`)를 누른 채 말하면 노치 오른쪽에 상태별 색과 애니메이션(`듣는 중`, `생각 중`, `찾는 중`, `옮기는 중`, `작성 중`, `답하는 중`)이 살아나고, 노치 아래 다크 글라스 말풍선으로 들은 말과 답변, 사용 중인 엔진(`AutoRAG`, `CUA Drag`, `Qwen`)을 보여 준 뒤 다시 조용히 접힙니다.
+
+모든 코드는 대회 당일(2026-12-10) 이 저장소에서 처음부터 작성했습니다.
 
 ## 1. 해결할 문제
 
