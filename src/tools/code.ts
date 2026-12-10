@@ -46,7 +46,7 @@ export const codeAgent: ToolSpec = {
     mkdirSync(dir, { recursive: true });
     const promptFile = join(dir, `code-task-${Date.now()}.txt`);
     writeFileSync(promptFile, prompt);
-    const command = `cd '${PROJECT}' && git init -q && clear && codex -a never -s workspace-write "$(cat '${promptFile}')"`;
+    const command = `cd '${PROJECT}' && git init -q && clear && codex exec --skip-git-repo-check -s workspace-write "$(cat '${promptFile}')" && [ -f index.html ] && open index.html`;
     const script = [
       'tell application "Terminal"',
       "  activate",

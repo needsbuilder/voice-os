@@ -17,6 +17,20 @@ async function runCmd(cmd: string[]) {
   return { code, out: out.trim(), err: err.trim() };
 }
 
+async function clearStage() {
+  await runCmd(["osascript", "-e", 'tell application "Finder" to close every window']).catch(() => {});
+  const mailRunning = (await runCmd(["pgrep", "-x", "Mail"])).code === 0;
+  if (mailRunning) {
+    await runCmd(["osascript", "-e", 'tell application "Mail" to close every outgoing message saving no']).catch(() => {});
+  }
+  await runCmd([
+    "osascript",
+    "-e",
+    'tell application "System Events" to repeat with p in (every application process whose visible is true and name is not "Finder" and name is not "VoiceOS")\ntry\nset visible of p to false\nend try\nend repeat',
+  ]).catch(() => {});
+  await sleep(600);
+}
+
 async function cleanupBeforeDemo() {
   // 1. 양식 파일 원복 확인
   const inboxFile = join(ROOT, "demo-inbox", "2027_예비창업패키지_사업계획서_양식.hwpx");
@@ -33,24 +47,10 @@ async function cleanupBeforeDemo() {
   rmSync(proj, { recursive: true, force: true });
   mkdirSync(proj, { recursive: true });
 
-  // 3. 열린 데모 앱 창 정리 + 다른 앱 모두 숨기기 (Terminal을 새로 깨우지 않음)
-  await runCmd(["osascript", "-e", 'tell application "Finder" to close every window']);
-  await runCmd([
-    "osascript",
-    "-e",
-    'if application "Terminal" is running then tell application "Terminal" to close every window saving no',
-  ]).catch(() => {});
-  await runCmd([
-    "osascript",
-    "-e",
-    'if application "Mail" is running then tell application "Mail" to close every outgoing message saving no',
-  ]).catch(() => {});
-  await runCmd([
-    "osascript",
-    "-e",
-    'tell application "System Events" to repeat with p in (every application process whose visible is true and name is not "Finder" and name is not "VoiceOS")\ntry\nset visible of p to false\nend try\nend repeat',
-  ]);
-  await sleep(1000);
+  // 3. 열린 데모 앱 창 정리 + 다른 앱 모두 숨기기 (Terminal은 AppleScript로 건드리지 않고 실행 중일 때만 조용히 종료)
+  await runCmd(["pkill", "-x", "Terminal"]).catch(() => {});
+  await clearStage();
+  await sleep(400);
 }
 
 async function restoreAfterDemo() {
@@ -67,9 +67,11 @@ async function main() {
     console.error("먼저 bun scripts/make-demo-vo.ts 를 실행하세요.");
     process.exit(1);
   }
-  const lines: { id: string; text: string; mp3: string; pcm: string; durationSec: number }[] = JSON.parse(
+  const allLines: { id: string; text: string; mp3: string; pcm: string; durationSec: number }[] = JSON.parse(
     readFileSync(manifestPath, "utf8"),
   );
+  const onlyIds = process.env.DEMO_IDS ? new Set(process.env.DEMO_IDS.split(",")) : undefined;
+  const lines = onlyIds ? allLines.filter((l) => onlyIds.has(l.id)) : allLines;
 
   console.log("[demo] 화면 및 데모 파일 초기화 중...");
   await cleanupBeforeDemo();
@@ -151,7 +153,13 @@ async function main() {
   }[] = [];
 
   for (const [idx, line] of lines.entries()) {
-    console.log(`\n[demo] 턴 ${idx + 1}/${lines.length}: "${line.text}"`);
+    // 컷 전환 시(장면 2 시작 전 id=04, 장면 3 시작 전 id=06) 이전 장면 앱들을 정리해 깨끗한 화면으로 시작한다
+    if (idx > 0 && (line.id === "04" || line.id === "06")) {
+      console.log(`\n[demo] 컷 전환: 화면 정리...`);
+      await clearStage();
+      await sleep(400);
+    }
+    console.log(`\n[demo] 턴 ${idx + 1}/${lines.length} (#${line.id}): "${line.text}"`);
     const pcm = new Uint8Array(await Bun.file(line.pcm).arrayBuffer());
     turnSpeaking = false;
     turnDone = false;
@@ -176,13 +184,13 @@ async function main() {
     ws.send(JSON.stringify({ type: "talk", down: false }));
 
     // 응답 완료 대기 (양식 채우기는 최대 75초, 나머지는 최대 35초)
-    const maxWait = idx === 4 ? 75_000 : 35_000;
+    const maxWait = line.id === "05" ? 75_000 : 35_000;
     const waitStart = Date.now();
     while (!turnDone && Date.now() - waitStart < maxWait) {
       await sleep(200);
     }
     // 스피커 음성 잔여 재생 여유
-    await sleep(idx === 5 ? 7000 : 1800);
+    await sleep(line.id === "06" ? 16000 : line.id === "05" ? 3000 : 1800);
 
     timeline.push({
       id: line.id,
