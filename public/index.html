@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Voice OS</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="layers" id="layers">
+      <div class="brand">Voice OS</div>
+      <div class="layer" data-layer="shell">
+        <span class="layer-role">셸</span>
+        <span class="layer-name">음성 대화</span>
+      </div>
+      <div class="layer" data-layer="kernel">
+        <span class="layer-role">커널</span>
+        <span class="layer-name" id="kernel-model">Qwen 실시간 모델</span>
+      </div>
+      <div class="layer" data-layer="fs">
+        <span class="layer-role">파일 시스템</span>
+        <span class="layer-name">AutoRAG</span>
+      </div>
+      <div class="layer" data-layer="driver">
+        <span class="layer-role">드라이버</span>
+        <span class="layer-name">맥 조작</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="talk">
+        <div class="status">
+          <button id="mic" class="mic" aria-label="마이크">
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+            </svg>
+          </button>
+          <div class="status-text">
+            <div id="state" class="state">마이크를 눌러 시작</div>
+            <canvas id="meter" width="360" height="36"></canvas>
+          </div>
+          <div class="metrics" id="metrics"></div>
+        </div>
+
+        <div class="said">
+          <div class="who">들은 말</div>
+          <div id="user" class="line user"></div>
+        </div>
+        <div class="said">
+          <div class="who">Voice OS</div>
+          <div id="assistant" class="line assistant"></div>
+        </div>
+
+        <div id="results" class="results"></div>
+
+        <form id="text-form" class="text-form">
+          <input id="text" type="text" placeholder="글자로 시키기 (예비 입력)" autocomplete="off" />
+          <button type="submit">보내기</button>
+        </form>
+      </section>
+
+      <aside class="calls">
+        <div class="calls-head">
+          <span>호출 기록</span>
+          <span class="calls-count" id="counts"></span>
+        </div>
+        <div id="calls" class="calls-list"></div>
+      </aside>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
