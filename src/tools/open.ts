@@ -37,7 +37,9 @@ export const openFile: ToolSpec = {
   async run(args, ctx) {
     const path = resolveFile(args.path, ctx);
     if (!path || !existsSync(path)) return { error: "파일을 찾지 못했습니다. find_files를 먼저 호출하세요." };
-    await timed("driver", "open", basename(path), () => sh(["open", path]), () => "열림");
+    // 평가를 돌릴 때는 창이 앞으로 튀어나오지 않게 뒤에서 연다
+    const cmd = process.env.VOICE_OS_OPEN_BG ? ["open", "-g", path] : ["open", path];
+    await timed("driver", "open", basename(path), () => sh(cmd), () => "열림");
     ctx.currentFile = path;
     ctx.emit({ type: "opened", path, name: basename(path) });
     return { ok: true, opened: basename(path) };
@@ -51,7 +53,7 @@ export const revealInFinder: ToolSpec = {
   async run(args, ctx) {
     const path = resolveFile(args.path, ctx);
     if (!path || !existsSync(path)) return { error: "파일을 찾지 못했습니다. find_files를 먼저 호출하세요." };
-    await timed("driver", "open -R", basename(path), () => sh(["open", "-R", path]), () => "Finder에 표시");
+    await timed("driver", "open -R", basename(path), () => sh(process.env.VOICE_OS_OPEN_BG ? ["open", "-g", "-R", path] : ["open", "-R", path]), () => "Finder에 표시");
     ctx.currentFile = path;
     return { ok: true, revealed: basename(path) };
   },

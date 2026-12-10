@@ -27,6 +27,7 @@ interface Task {
 interface Action {
   action: "click" | "type" | "press_key" | "done";
   element_token?: string | number;
+  label?: string;
   text?: string;
   key?: string;
   modifiers?: string[];
@@ -117,7 +118,7 @@ function parseActions(content: string): Action[] {
 const SYSTEM = `너는 맥 앱 하나를 조작하는 에이전트다. 앱 창의 접근성 트리를 보고 목표를 이루기 위한 다음 행동을 JSON 하나로만 답한다. 설명, 코드 블록 없이 JSON만 쓴다.
 형식: {"actions":[행동, ...]}
 행동 종류:
-- {"action":"click","element_token":"<스냅샷>:<행 번호>"} : 트리의 [N] 행을 누른다. 토큰은 "스냅샷 ID:N"이다.
+- {"action":"click","label":"곱하기","element_token":"<스냅샷>:<행 번호>"} : 트리의 [N] 행을 누른다. label은 그 행의 괄호나 따옴표 안 이름을 그대로 쓴다(예: 숫자 6 버튼은 "6"). 토큰은 "스냅샷 ID:N"이다.
 - {"action":"type","text":"...","element_token":"..."} : 글자를 넣는다. element_token은 글자 칸의 토큰(없으면 포커스된 칸).
 - {"action":"press_key","key":"return","modifiers":["cmd"]} : 키 하나를 누른다. modifiers는 생략 가능.
 - {"action":"done","result":"..."} : 목표를 이뤘을 때. result는 결과를 한국어 한 문장으로(계산이면 화면에 보이는 답을 그대로).
@@ -190,6 +191,14 @@ async function runTask(task: Task, index: number, ctx: ToolContext, fresh: boole
       const state = await cua("get_window_state", { ...target, include_screenshot: false }, badge, "창 읽기");
       const snapshot: string = state.snapshot_id;
       const tree = trimTree(String(state.tree_markdown ?? ""));
+      // 행 이름 -> 행 번호. 작은 모델이 번호를 잘못 고르는 것을 막는다.
+      const rows = new Map<string, string[]>();
+      const rowNames = new Map<string, string>();
+      for (const m of tree.matchAll(/\[(\d+)\] (\w+)(?: "([^"]*)")?(?: = "[^"]*")?(?: \(([^)]*)\))?/g)) {
+        const label = m[4] ?? m[3];
+        rowNames.set(m[1]!, label ? `${m[2]} ${label}` : m[2]!);
+        if (label) rows.set(label, [...(rows.get(label) ?? []), m[1]!]);
+      }
 
       const { message } = await chat(
         [
@@ -217,16 +226,17 @@ async function runTask(task: Task, index: number, ctx: ToolContext, fresh: boole
 
       for (const act of actions) {
         if (act.action === "done") return finish(true, String(act.result ?? "완료"));
-        // 행 번호만 와도 토큰으로 만든다
+        // 이름(label)이 한 행에만 맞으면 그 행을, 아니면 모델이 준 토큰의 행 번호를 쓴다
         const raw = act.element_token == null ? "" : String(act.element_token).trim();
-        const row = raw.match(/(\d+)\]?$/)?.[1];
-        const token = raw && row ? `${snapshot}:${row}` : undefined;
-        const name = token ? (tree.match(new RegExp(`\\[${row}\\] (\\w+(?: "[^"]*")?(?: = "[^"]*")?(?: \\([^)]*\\))?)`))?.[1] ?? `[${row}]`) : "";
+        const byLabel = act.label == null ? [] : (rows.get(String(act.label).trim()) ?? []);
+        const row = byLabel.length === 1 ? byLabel[0] : raw.match(/(\d+)\]?$/)?.[1];
+        const token = row ? `${snapshot}:${row}` : undefined;
+        const name = row ? (rowNames.get(row) ?? `[${row}]`) : "";
         try {
           if (act.action === "click") {
             if (!token) throw new Error("element_token이 없습니다.");
             report(`클릭 ${name}`);
-            await cua("click", { ...target, element_token: token }, badge, `클릭 ${name}`);
+            await cua("click", { ...target, element_token: token, post_action_wait: "none" }, badge, `클릭 ${name}`);
             history.push(`${steps}단계: 클릭 ${name}`);
           } else if (act.action === "type") {
             const text = String(act.text ?? "");

@@ -46,7 +46,7 @@ export const openApp: ToolSpec = {
   async run(args) {
     const spoken = String(args.name ?? "").trim();
     const app = APP_ALIASES[spoken.replace(/\s*앱$/, "")] ?? spoken;
-    await timed("driver", "open -a", app, () => run(["open", "-a", app]), () => "실행됨");
+    await timed("driver", "open -a", app, () => run(process.env.VOICE_OS_OPEN_BG ? ["open", "-g", "-a", app] : ["open", "-a", app]), () => "실행됨");
     return { ok: true, launched: app };
   },
 };
