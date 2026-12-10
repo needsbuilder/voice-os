@@ -23,24 +23,42 @@ function formatDate(ms: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// 찾은 파일과 같은 폴더에 있는 같은 문서의 다른 버전을 모은다
-function versionsOf(hit: FileHit): { name: string; path: string; modified: string; same_content_as?: string }[] {
+interface Version {
+  name: string;
+  path: string;
+  modified: string;
+  identical_copies?: string[];
+}
+
+// 찾은 파일과 같은 폴더에 있는 같은 문서의 다른 버전을 모은다.
+// dupey가 내용이 완전히 같다고 본 파일은 한 버전으로 접고 사본으로만 알려 준다.
+function versionsOf(hit: FileHit): Version[] {
   const dir = dirname(hit.path);
   const key = familyKey(hit.name);
   const ext = extname(hit.name);
   try {
-    return readdirSync(dir)
+    const files = readdirSync(dir)
       .filter((name) => extname(name) === ext && familyKey(name) === key)
       .map((name) => {
         const path = join(dir, name);
         return { name, path, mtime: statSync(path).mtimeMs };
       })
-      .sort((a, b) => b.mtime - a.mtime)
-      .map(({ name, path, mtime }) => {
-        // dupey가 내용이 완전히 같다고 본 파일은 사본으로 알려 준다
-        const copy = identicalCopies(path)[0];
-        return { name, path, modified: formatDate(mtime), same_content_as: copy ? basename(copy) : undefined };
+      .sort((a, b) => a.name.length - b.name.length);
+    const folded = new Set<string>();
+    const versions: (Version & { mtime: number })[] = [];
+    for (const file of files) {
+      if (folded.has(file.path)) continue;
+      const copies = identicalCopies(file.path).filter((copy) => files.some((f) => f.path === copy));
+      for (const copy of copies) folded.add(copy);
+      versions.push({
+        name: file.name,
+        path: file.path,
+        mtime: file.mtime,
+        modified: formatDate(file.mtime),
+        identical_copies: copies.length ? copies.map((copy) => basename(copy)) : undefined,
       });
+    }
+    return versions.sort((a, b) => b.mtime - a.mtime).map(({ mtime, ...version }) => version);
   } catch {
     return [];
   }
@@ -86,7 +104,7 @@ export const findFiles: ToolSpec = {
       results: top,
       versions: hasVersions
         ? {
-            note: `'${familyKey(firstDoc!.name)}' 문서의 버전이 ${versions.length}개 있다. 사용자가 버전을 특정하지 않았다면 어느 것을 원하는지 되물어라. 가장 최근 수정본을 날짜와 함께 먼저 제안한다. same_content_as가 있는 파일은 내용이 같은 사본이다.`,
+            note: `'${familyKey(firstDoc!.name)}' 문서의 버전이 ${versions.length}개 있다. 사용자가 버전을 특정하지 않았다면 어느 것을 원하는지 되물어라. 가장 최근 수정본을 날짜와 함께 먼저 제안한다. identical_copies는 내용이 완전히 같은 사본이라 버전으로 세지 않는다.`,
             files: versions,
           }
         : undefined,

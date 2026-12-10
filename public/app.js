@@ -254,7 +254,7 @@ function showFiles(event) {
     row.dataset.path = version.path;
     const name = el("span", "name", version.name);
     row.append(el("span", "tag", "버전"), name, el("span", "date", version.modified.slice(5)));
-    if (version.same_content_as) name.append(el("span", "copy", "  사본"));
+    if (version.identical_copies?.length) name.append(el("span", "copy", `  + 내용이 같은 사본 ${version.identical_copies.length}개`));
     files.append(row);
   }
   tool.entry.querySelector(".body").append(files);
@@ -322,7 +322,7 @@ function addCall(call, live) {
 function addAutorag(call) {
   const block = el("div", "block");
   if (call.label === "파일 변화 감지") {
-    block.append(el("div", "notice", `● 새 파일 감지  ${call.detail}`));
+    block.append(el("div", "notice", `● 파일 변화 감지  ${call.detail}`));
   } else {
     totals.autorag++;
     els.autoragCount.textContent = `호출 ${totals.autorag}`;
