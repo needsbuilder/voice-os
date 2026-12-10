@@ -11,55 +11,45 @@ private let aurora = LinearGradient(
     startPoint: .leading, endPoint: .trailing
 )
 
-/// 맥북의 검은 노치에 붙어 사는 표시. 노치와 같은 높이, 같은 검은색으로 양옆에 귀만 내밀어
-/// 노치가 조금 넓어진 것처럼 보인다. 메뉴 막대 아래로는 내려가지 않는다.
-/// 왼쪽 귀에는 마스코트, 오른쪽 귀에는 지금 하는 일 한마디.
+/// 맥북의 검은 노치에 붙어 사는 표시. 노치와 같은 높이, 같은 검은색으로 양옆에 작은 귀만 내민다.
+/// 그 위에서 마스코트가 논다. 글자는 없다. 지금 무엇을 하는지는 마스코트의 몸짓과 눈이 말한다.
 struct NotchView: View {
     @ObservedObject var model: HUDModel
     let notchWidth: CGFloat
     let barHeight: CGFloat
+    static let ear: CGFloat = 30
 
-    private let ear: CGFloat = 50
-    private var active: Bool { model.phase != .idle && model.phase != .offline }
+    private var width: CGFloat { notchWidth + Self.ear * 2 }
 
     var body: some View {
-        HStack(spacing: 0) {
-            icon.frame(width: ear, height: barHeight)
-            Color.clear.frame(width: notchWidth, height: barHeight)
-            status.frame(width: ear, height: barHeight)
-        }
-        .background(Color.black)
-        .clipShape(
-            UnevenRoundedRectangle(
-                topLeadingRadius: 0, bottomLeadingRadius: 11,
-                bottomTrailingRadius: 11, topTrailingRadius: 0, style: .continuous
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            let pose = model.choreographer.pose(
+                phase: model.phase, level: model.level, time: t, width: width, ear: Self.ear)
+            ZStack(alignment: .topLeading) {
+                Color.black
+                Mascot(phase: model.phase, level: model.level, mood: pose.mood)
+                    .frame(width: 22, height: 22)
+                    .scaleEffect(x: pose.scaleX, y: pose.scaleY, anchor: .bottom)
+                    .rotationEffect(.degrees(pose.angle))
+                    .position(x: pose.x, y: barHeight / 2 + 1 + pose.y)
+                if pose.dozing {
+                    // 낮잠: 작은 z가 떠오른다
+                    let p = (t.truncatingRemainder(dividingBy: 2.2)) / 2.2
+                    Text("z")
+                        .font(.system(size: 8, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.85 * (1 - p)))
+                        .position(x: pose.x + 9 + p * 3, y: barHeight / 2 - 4 - p * 7)
+                }
+            }
+            .frame(width: width, height: barHeight)
+            .clipShape(
+                UnevenRoundedRectangle(
+                    topLeadingRadius: 0, bottomLeadingRadius: 10,
+                    bottomTrailingRadius: 10, topTrailingRadius: 0, style: .continuous
+                )
             )
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.spring(response: 0.38, dampingFraction: 0.8), value: model.phase)
-        .animation(.easeOut(duration: 0.18), value: model.activity)
-    }
-
-    // 귀 달린 꼬마 맥. 눈 모양으로 지금 상태를 알려 준다.
-    private var icon: some View {
-        Mascot(phase: model.phase, level: model.level)
-            .frame(width: 24, height: 24)
-    }
-
-    @ViewBuilder private var status: some View {
-        if active {
-            Text(model.activity)
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(.white.opacity(0.92))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .padding(.trailing, 6)
-                .transition(.opacity)
-        } else {
-            Circle()
-                .fill(model.phase == .offline ? AnyShapeStyle(Color.white.opacity(0.25)) : AnyShapeStyle(aurora))
-                .frame(width: 5.5, height: 5.5)
-                .transition(.opacity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }

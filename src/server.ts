@@ -14,6 +14,8 @@ const PUBLIC = join(ROOT, "public");
 const sockets = new Set<ServerWebSocket<unknown>>();
 // 소리를 받아 틀 수 있는 손님(맥 앱, 마이크를 켠 브라우저)
 const speakers = new Set<ServerWebSocket<unknown>>();
+// 맥 앱(셸). 붙어 있는 동안에는 이 손님의 마이크 소리만 받는다. 열려 있는 검사 창의 마이크와 섞이면 말이 깨진다.
+const shells = new Set<ServerWebSocket<unknown>>();
 
 function broadcast(event: Record<string, unknown>): void {
   const text = JSON.stringify(event);
@@ -53,6 +55,10 @@ const server = Bun.serve({
     if (req.method === "POST" && url.pathname === "/api/shell") {
       broadcast({ type: "shell", do: url.searchParams.get("do") });
       return Response.json({ ok: true });
+    }
+    if (req.method === "POST" && url.pathname === "/api/voice") {
+      kernel.setVoice(url.searchParams.get("name") ?? config.voice);
+      return Response.json({ ok: true, voice: config.voice });
     }
     if (req.method === "POST" && url.pathname === "/api/reset") {
       kernel.reset();
@@ -98,7 +104,10 @@ const server = Bun.serve({
       }
       switch (msg.type) {
         case "hello":
-          if (msg.audio) speakers.add(ws);
+          if (msg.audio) {
+            speakers.add(ws);
+            shells.add(ws);
+          }
           break;
         case "status":
           // 맥 앱이 알려 주는 자기 상태(마이크 권한, 단축키 등록)
@@ -106,6 +115,7 @@ const server = Bun.serve({
           journal({ t: "shell", mic: msg.mic, hotkey: msg.hotkey, note: msg.note });
           break;
         case "audio":
+          if (shells.size && !shells.has(ws)) break;
           speakers.add(ws);
           kernel.appendAudio(msg.data);
           break;
@@ -132,6 +142,7 @@ const server = Bun.serve({
     close(ws) {
       sockets.delete(ws);
       speakers.delete(ws);
+      shells.delete(ws);
     },
   },
 });

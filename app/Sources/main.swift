@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var core: Process?
     private var talking = false
     private var talkStartedAt = Date.distantPast
+    private var sentChunks = 0
+    private var peakLevel: Float = 0
     private var keyMonitor: Any?
     private var keyTimer: Timer?
     private var vision = false
@@ -49,11 +51,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         audio.onChunk = { [weak self] chunk in
             guard let self, !self.model.pushToTalk || self.talking else { return }
+            self.sentChunks += 1
             self.link.send(["type": "audio", "data": chunk.base64EncodedString()])
         }
         audio.onLevel = { [weak self] level in
             DispatchQueue.main.async {
                 guard let self else { return }
+                if self.talking { self.peakLevel = max(self.peakLevel, level) }
                 self.model.level = self.model.level * 0.6 + CGFloat(level) * 0.4
             }
         }
@@ -61,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async {
                 self?.micState = granted ? "granted" : "denied"
                 if granted { self?.audio.start() } else { NSLog("VoiceOS: 마이크 권한이 없습니다") }
-                self?.reportStatus()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self?.reportStatus("audio: \(self?.audio.diagnostics ?? "")") }
             }
         }
 
@@ -111,7 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notchWidth = screen.frame.width - left.width - right.width
             barHeight = max(screen.safeAreaInsets.top, barHeight)
         }
-        let size = NSSize(width: notchWidth + 100, height: barHeight)
+        let size = NSSize(width: notchWidth + NotchView.ear * 2, height: barHeight)
         let frame = NSRect(
             x: screen.frame.midX - size.width / 2,
             y: screen.frame.maxY - size.height,
@@ -203,6 +207,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if down {
             guard !talking else { return }
             talking = true
+            sentChunks = 0
+            peakLevel = 0
             talkStartedAt = Date()
             audio.flush()
             link.send(["type": "talk", "down": true])
@@ -219,6 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
                 guard let self else { return }
                 self.talking = false
+                self.reportStatus("talk end: chunks \(self.sentChunks), peak \(String(format: "%.4f", self.peakLevel)), \(self.audio.diagnostics)")
                 guard self.vision else {
                     self.link.send(["type": "talk", "down": false])
                     return

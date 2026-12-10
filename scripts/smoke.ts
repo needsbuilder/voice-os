@@ -8,7 +8,6 @@ let sent = false;
 // 코어는 대화 하나를 붙들고 있으니, 새 대화로 시작한다 (SMOKE_KEEP=1이면 이어서)
 let fresh = !!process.env.SMOKE_KEEP;
 ws.addEventListener("open", () => {
-  ws.send(JSON.stringify({ type: "hello", audio: true }));
   if (!fresh) ws.send(JSON.stringify({ type: "reset" }));
 });
 const started = performance.now();

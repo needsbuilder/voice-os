@@ -11,6 +11,7 @@ final class HUDModel: ObservableObject {
     @Published var activity = "연결 중"
     @Published var level: CGFloat = 0
     @Published var pushToTalk = true
+    let choreographer = Choreographer()
 
     private let toolLabels: [String: String] = [
         "find_files": "찾는 중",

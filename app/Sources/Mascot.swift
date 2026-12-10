@@ -3,8 +3,17 @@ import SwiftUI
 /// Voice OS의 마스코트: 귀가 달린 꼬마 맥. 한 가지 색의 덩어리에 흰 눈 두 개뿐이고 입은 없다.
 /// 눈이 곧 상태 표시다. 들을 때는 커지고, 생각할 때는 굴리고, 말할 때는 통통 뛴다.
 struct Mascot: View {
+    /// 몸짓에 따라 눈을 따로 정하고 싶을 때
+    enum Mood: Equatable {
+        case auto
+        case closed
+        case happy
+        case look(CGFloat)
+    }
+
     let phase: Phase
     let level: CGFloat
+    var mood: Mood = .auto
 
     static let body = Color(red: 0.55, green: 0.48, blue: 1.0)
 
@@ -57,6 +66,19 @@ struct Mascot: View {
 
     private func eyes(_ t: Double) -> Eyes {
         var eye = Eyes()
+        switch mood {
+        case .closed:
+            eye.width = 13; eye.height = 3.5; eye.tilt = 0
+            return eye
+        case .happy:
+            eye.width = 12; eye.height = 6; eye.tilt = 0; eye.dyLeft = -2; eye.dyRight = -2
+            return eye
+        case .look(let dx):
+            eye.dx = dx
+            return eye
+        case .auto:
+            break
+        }
         switch phase {
         case .offline:
             // 자는 눈

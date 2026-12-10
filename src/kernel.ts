@@ -1,5 +1,7 @@
 // 커널 계층: Qwen 실시간 모델과의 세션. 듣고, 도구를 고르고, 말로 답한다.
-import { config, realtimeEndpoint } from "./config";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { config, realtimeEndpoint, ROOT } from "./config";
 import { recordCall } from "./calllog";
 import { journal } from "./journal";
 import { newToolContext, runTool, toolDefinitions } from "./tools";
@@ -188,6 +190,12 @@ export class Kernel {
     }, 20_000);
   }
 
+  // 목소리 바꾸기. 대화 도중에도 다음 답부터 바뀐다.
+  setVoice(name: string): void {
+    config.voice = name;
+    this.updateSession();
+  }
+
   // 눌러서 말하기: 시끄러운 곳에서 잡음이 말로 잡히지 않게 한다
   setPushToTalk(on: boolean): void {
     if (this.pushToTalk === on) return;
@@ -216,6 +224,10 @@ export class Kernel {
     } else {
       this.userEndAt = Date.now();
       this.userSpeaking = false;
+      try {
+        writeFileSync(join(ROOT, "tmp", "last-utterance.pcm"), Buffer.concat(this.heard));
+      } catch {}
+      this.heard = [];
       this.beginTurn();
       this.send({ type: "input_audio_buffer.commit" });
       this.send({ type: "response.create" });
@@ -275,7 +287,11 @@ export class Kernel {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(event));
   }
 
+  // 진단용: 마지막으로 들은 말의 소리를 tmp/last-utterance.pcm에 남긴다 (16kHz 16비트 모노)
+  private heard: Buffer[] = [];
+
   appendAudio(base64: string): void {
+    if (this.pushToTalk && this.userSpeaking) this.heard.push(Buffer.from(base64, "base64"));
     this.send({ type: "input_audio_buffer.append", audio: base64 });
   }
 
