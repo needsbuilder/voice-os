@@ -43,10 +43,24 @@ async function cua(tool: string, args: Record<string, unknown>, detail: string):
   return json ?? {};
 }
 
-// Finder 창 두 개가 열려 있으면 CUA 커서로 실제 드래그해서 옮긴다. 안 되면 false를 돌려 파일 시스템 폴백으로 넘긴다.
+async function openFinderWindow(dirPath: string, bounds: [number, number, number, number]): Promise<void> {
+  const escaped = dirPath.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const script = [
+    'tell application "Finder"',
+    `  set w to make new Finder window to (POSIX file "${escaped}" as alias)`,
+    "  set current view of w to list view",
+    `  set bounds of w to {${bounds.join(", ")}}`,
+    "  activate",
+    "end tell",
+  ].join("\n");
+  await spawn(["osascript", "-e", script]);
+}
+
+// Finder 창 두 개를 필요하면 알아서 나란히 열고, CUA 커서로 실제 드래그해서 옮긴다. 안 되면 false를 돌려 파일 시스템 폴백으로 넘긴다.
 async function tryCuaDrag(source: string, folder: string, target: string, copy: boolean, ctx: ToolContext): Promise<boolean> {
   const fileName = basename(source);
-  const srcFolder = basename(dirname(source));
+  const srcDir = dirname(source);
+  const srcFolder = basename(srcDir);
   const dstFolder = basename(folder);
   const session = "① Finder";
   let started = false;
@@ -64,10 +78,24 @@ async function tryCuaDrag(source: string, folder: string, target: string, copy: 
     await cua("set_agent_cursor_badge", { session, show_session_label: true }, `${session} 커서 배지`);
     await cua("set_agent_cursor_enabled", { session, enabled: true }, `${session} 커서 표시`);
 
-    const listed = await cua("list_windows", { pid, session }, "Finder 창 찾기");
-    const windows: any[] = (listed.windows ?? []).filter((w: any) => w.layer === 0 && w.is_on_screen);
-    const srcWin = windows.find((w) => w.title === srcFolder);
-    const dstWin = windows.find((w) => w.title === dstFolder);
+    const findWindows = async () => {
+      const listed = await cua("list_windows", { pid, session }, "Finder 창 찾기");
+      const windows: any[] = (listed.windows ?? []).filter((w: any) => w.layer === 0 && w.is_on_screen);
+      return {
+        srcWin: windows.find((w) => w.title === srcFolder),
+        dstWin: windows.find((w) => w.title === dstFolder),
+      };
+    };
+
+    let { srcWin, dstWin } = await findWindows();
+    // 필요한 창이 닫혀 있으면 알아서 나란히 연다
+    if (!dstWin || !srcWin) {
+      ctx.emit({ type: "cursor", id: 1, label: session, app: "Finder", step: 1, action: "Finder 창 열기", done: false });
+      if (!dstWin) await openFinderWindow(folder, [720, 110, 1420, 620]);
+      if (!srcWin) await openFinderWindow(srcDir, [60, 110, 700, 470]);
+      await sleep(450);
+      ({ srcWin, dstWin } = await findWindows());
+    }
     if (!srcWin || !dstWin) return false;
 
     // 원본 창에서 파일 행의 화면 좌표를 읽는다
