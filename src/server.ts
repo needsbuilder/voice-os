@@ -96,6 +96,12 @@ const server = Bun.serve({
         case "interrupt":
           session.kernel.interrupt();
           break;
+        case "mode":
+          session.kernel.setPushToTalk(msg.pushToTalk === true);
+          break;
+        case "talk":
+          session.kernel.talk(msg.down === true);
+          break;
       }
     },
     close(ws) {

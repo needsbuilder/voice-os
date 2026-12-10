@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: "Paperlogy";
+        font-weight: 400;
+        src: url("assets/fonts/Paperlogy-4Regular.ttf") format("truetype");
+      }
+      @font-face {
+        font-family: "Paperlogy";
+        font-weight: 500;
+        src: url("assets/fonts/Paperlogy-5Medium.ttf") format("truetype");
+      }
+      @font-face {
+        font-family: "Paperlogy";
+        font-weight: 600;
+        src: url("assets/fonts/Paperlogy-6SemiBold.ttf") format("truetype");
+      }
+      :root {
+        --paper: #f1f1ef;
+        --sheet: #fbfbfa;
+        --ink: #1d1d1b;
+        --dim: #8b8b87;
+        --line: #dcdcd8;
+        --accent: #e5602a;
+        --wall:
+          radial-gradient(75% 60% at 100% 100%, #f06f52 0%, rgba(240, 111, 82, 0.55) 38%, rgba(240, 111, 82, 0) 72%),
+          radial-gradient(70% 50% at 0% 100%, #dd97b9 0%, rgba(221, 151, 185, 0) 70%),
+          radial-gradient(60% 55% at 22% 0%, #8f98f0 0%, rgba(143, 152, 240, 0) 75%),
+          linear-gradient(165deg, #a2a8f1 0%, #b7b1ee 42%, #c4abe0 68%, #d79fbf 100%);
+        --icon: linear-gradient(150deg, #6f8bff 0%, #a47bff 55%, #f77fb8 100%);
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--paper);
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        font-family: "Paperlogy", sans-serif;
+        font-weight: 400;
+        color: var(--ink);
+        word-break: keep-all;
+        letter-spacing: -0.03em;
+      }
+      #stage {
+        position: absolute;
+        inset: 0;
+        background: var(--paper);
+      }
+      .vo-wall {
+        position: absolute;
+        inset: 36px;
+        border-radius: 28px;
+        background: var(--wall);
+      }
+      .vo-panel {
+        position: absolute;
+        inset: 96px 132px;
+        border-radius: 22px;
+        background: var(--sheet);
+        box-shadow:
+          0 36px 90px rgba(46, 34, 92, 0.22),
+          0 2px 10px rgba(46, 34, 92, 0.1);
+      }
+      .vo-head {
+        position: absolute;
+        left: 212px;
+        top: 124px;
+        display: flex;
+        align-items: baseline;
+        gap: 14px;
+        font-size: 28px;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+      }
+      .vo-head span {
+        font-family: "JetBrains Mono", monospace;
+        font-weight: 400;
+        font-size: 26px;
+        color: #6a6a66;
+        letter-spacing: 0;
+      }
+      .vo-clip {
+        position: absolute;
+        inset: 0;
+      }
+      .vo-body {
+        position: absolute;
+        left: 212px;
+        right: 212px;
+        top: 180px;
+        bottom: 150px;
+      }
+      .vo-title {
+        font-weight: 400;
+        letter-spacing: -0.045em;
+        line-height: 1.16;
+        white-space: nowrap;
+      }
+      .vo-title span {
+        display: block;
+      }
+      .vo-dim {
+        color: var(--dim);
+      }
+      .vo-mono {
+        font-family: "JetBrains Mono", monospace;
+        letter-spacing: -0.01em;
+      }
+      .vo-icon {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--icon);
+        box-shadow: 0 14px 34px rgba(120, 110, 230, 0.3);
+      }
+      .vo-icon i {
+        display: block;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="47.7" data-width="1920" data-height="1080">
+      <div id="stage" class="clip" data-start="0" data-duration="47.7" data-track-index="0" data-track-kind="graphics">
+        <div class="vo-wall"></div>
+        <div class="vo-panel"></div>
+      </div>
+
+      <div id="head-intro" class="clip vo-head" data-layout-ignore data-start="0" data-duration="22.3" data-track-index="1" style="z-index: 2">Voice OS <span>~/소개</span></div>
+      <div id="head-arch" class="clip vo-head" data-layout-ignore data-start="22.3" data-duration="16.4" data-track-index="1" style="z-index: 2">Voice OS <span>~/구조</span></div>
+      <div id="head-outro" class="clip vo-head" data-layout-ignore data-start="38.7" data-duration="9" data-track-index="1" style="z-index: 2">Voice OS <span>~/다음</span></div>
+
+      <!-- intro 0 - 22.3 -->
+      <div id="intro-s1" data-composition-id="intro-s1" data-composition-src="compositions/intro-s1.html" data-start="0" data-duration="3.7" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3"></div>
+      <div id="intro-s2" data-composition-id="intro-s2" data-composition-src="compositions/intro-s2.html" data-start="3.7" data-duration="8" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3"></div>
+      <div id="intro-s3" data-composition-id="intro-s3" data-composition-src="compositions/intro-s3.html" data-start="11.7" data-duration="3.2" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3"></div>
+      <div id="intro-s4" data-composition-id="intro-s4" data-composition-src="compositions/intro-s4.html" data-start="14.9" data-duration="7.4" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3"></div>
+      <!-- arch 22.3 - 38.7 -->
+      <div id="arch" data-composition-id="arch" data-composition-src="compositions/arch.html" data-start="22.3" data-duration="16.4" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3"></div>
+      <!-- outro 38.7 - 47.7 -->
+      <div id="outro" data-composition-id="outro" data-composition-src="compositions/outro.html" data-start="38.7" data-duration="9" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3"></div>
+
+      <audio id="vo-intro-1" class="clip" src="assets/audio/intro-1.wav" data-start="0.4" data-duration="3.12" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo-intro-2" class="clip" src="assets/audio/intro-2.wav" data-start="3.82" data-duration="7.68" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo-intro-3a" class="clip" src="assets/audio/intro-3a.wav" data-start="11.8" data-duration="2.16" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo-intro-3b" class="clip" src="assets/audio/intro-3b.wav" data-start="14.96" data-duration="6.48" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo-arch-1" class="clip" src="assets/audio/arch-1.wav" data-start="22.7" data-duration="1.92" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo-arch-2" class="clip" src="assets/audio/arch-2.wav" data-start="24.92" data-duration="7.84" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo-arch-3" class="clip" src="assets/audio/arch-3.wav" data-start="33.06" data-duration="4.8" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo-outro-1" class="clip" src="assets/audio/outro-1.wav" data-start="39.1" data-duration="6.56" data-track-index="3" data-volume="1"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

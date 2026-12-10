@@ -1,0 +1,9 @@
+node_modules/
+out/
+renders/
+snapshots/
+.hyperframes/
+.cache/
+.debug/
+*.log
+.DS_Store

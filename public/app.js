@@ -30,6 +30,8 @@ function stick(container) {
 
 let ws;
 let micOn = false;
+let ptt = false;
+let talking = false;
 let sharing = false;
 let kernelState = "connecting";
 let captureCtx;
@@ -46,6 +48,7 @@ const totals = { qwen: 0, tokens: 0, autorag: 0 };
 // ---------- 서버 연결 ----------
 function connect() {
   ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.addEventListener("open", () => ptt && send({ type: "mode", pushToTalk: true }));
   ws.addEventListener("message", (message) => handle(JSON.parse(message.data)));
   ws.addEventListener("close", () => {
     setState("offline");
@@ -137,7 +140,11 @@ function setState(state) {
     if (paren) els.status.append(el("span", "paren", ` (${paren})`));
   } else {
     els.status.classList.add("idle");
-    els.status.textContent = micOn ? "말씀하세요" : "마이크가 꺼져 있습니다. 글자로 시킬 수 있습니다";
+    els.status.textContent = !micOn
+      ? "마이크가 꺼져 있습니다. 글자로 시킬 수 있습니다"
+      : ptt
+        ? "스페이스를 누른 채로 말씀하세요"
+        : "말씀하세요";
   }
   if (state === "hearing") {
     activate("shell");
@@ -154,7 +161,9 @@ function renderHint() {
   mic.onclick = toggleMic;
   const screen = el("a", sharing ? "" : "off", sharing ? "화면 보는 중" : "화면 안 봄");
   screen.onclick = toggleScreen;
-  els.hint.append(mark, mic, " · ", screen, " · esc 말 끊기");
+  const mode = el("a", "", ptt ? "눌러서 말하기(스페이스)" : "항상 듣기");
+  mode.onclick = togglePtt;
+  els.hint.append(mark, mic, " · ", mode, " · ", screen, " · esc 말 끊기");
 }
 
 // ---------- OS 계층 탭 ----------
@@ -434,7 +443,7 @@ async function startMic() {
   source.connect(analyser);
   source.connect(node);
   node.port.onmessage = (message) => {
-    if (!micOn) return;
+    if (!micOn || (ptt && !talking)) return;
     const bytes = new Uint8Array(message.data);
     let binary = "";
     for (let i = 0; i < bytes.length; i += 0x2000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x2000));
@@ -597,7 +606,31 @@ els.form.addEventListener("submit", (event) => {
 
 document.addEventListener("keydown", (event) => {
   if (event.code === "Escape") send({ type: "interrupt" });
+  if (event.code === "Space" && ptt && micOn && document.activeElement !== els.text) {
+    event.preventDefault();
+    if (event.repeat || talking) return;
+    talking = true;
+    flushPlayback();
+    send({ type: "talk", down: true });
+  }
 });
+
+document.addEventListener("keyup", (event) => {
+  if (event.code !== "Space" || !talking) return;
+  // 말끝이 잘리지 않게 조금 더 듣고 끊는다
+  setTimeout(() => {
+    talking = false;
+    send({ type: "talk", down: false });
+  }, 250);
+});
+
+// 눌러서 말하기: 시끄러운 곳에서는 스페이스를 누른 동안만 듣는다
+function togglePtt() {
+  ptt = !ptt;
+  send({ type: "mode", pushToTalk: ptt });
+  els.text.blur();
+  setState(kernelState === "hearing" ? "listening" : kernelState);
+}
 
 // ---------- 온보딩 ----------
 function check(name, state, text) {

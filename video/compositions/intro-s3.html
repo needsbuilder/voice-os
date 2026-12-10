@@ -1,0 +1,100 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #s3-body {
+      display: flex;
+      align-items: center;
+      gap: 110px;
+    }
+    #s3-num {
+      flex: none;
+      font-size: 400px;
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: -0.06em;
+      white-space: nowrap;
+      margin-top: -50px;
+    }
+    #s3-num small {
+      font-size: 0.5em;
+      font-weight: 400;
+      letter-spacing: -0.04em;
+      margin-left: 14px;
+    }
+    #s3-bars {
+      flex: 1;
+      margin-top: -50px;
+    }
+    .s3-row + .s3-row {
+      margin-top: 62px;
+    }
+    .s3-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 44px;
+      white-space: nowrap;
+    }
+    .s3-label b {
+      font-weight: 500;
+    }
+    .s3-track {
+      margin-top: 20px;
+      height: 30px;
+    }
+    .s3-bar {
+      height: 30px;
+      border-radius: 15px;
+    }
+    #s3-bar1 {
+      width: 100%;
+      background: var(--icon);
+    }
+    #s3-bar2 {
+      width: 33.333%;
+      background: #c6c6c1;
+    }
+    #s3-src {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      font-size: 28px;
+      color: var(--dim);
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+  </style>
+  <div id="root" data-composition-id="intro-s3" data-width="1920" data-height="1080">
+    <div id="s3-clip" class="clip vo-clip" data-start="0" data-duration="3.2" data-track-index="0">
+      <div id="s3-body" class="vo-body">
+        <div id="s3-num">3<small>배</small></div>
+        <div id="s3-bars">
+          <div id="s3-row1" class="s3-row">
+            <div class="s3-label"><b>말하기</b><span class="vo-dim">분당 약 150단어</span></div>
+            <div class="s3-track"><div id="s3-bar1" class="s3-bar"></div></div>
+          </div>
+          <div id="s3-row2" class="s3-row">
+            <div class="s3-label"><b>타이핑</b><span class="vo-dim">분당 약 50단어</span></div>
+            <div class="s3-track"><div id="s3-bar2" class="s3-bar"></div></div>
+          </div>
+        </div>
+        <div id="s3-src">스탠퍼드·워싱턴대·바이두, 2016, 스마트폰 영어 입력 실험</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s3-body", { opacity: 0 }, { opacity: 1, duration: 0.15, ease: "power1.out" }, 0);
+    tl.fromTo("#s3-num", { opacity: 0, y: 36 }, { opacity: 1, y: 0, duration: 0.8, ease: "expo.out" }, 0.05);
+    tl.fromTo("#s3-row1", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "expo.out" }, 0.3);
+    tl.fromTo("#s3-bar1", { scaleX: 0, transformOrigin: "0% 50%" }, { scaleX: 1, duration: 1.0, ease: "power3.out" }, 0.35);
+    tl.fromTo("#s3-row2", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "expo.out" }, 0.5);
+    tl.fromTo("#s3-bar2", { scaleX: 0, transformOrigin: "0% 50%" }, { scaleX: 1, duration: 0.7, ease: "power3.out" }, 0.55);
+    tl.fromTo("#s3-src", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.out" }, 0.45);
+    tl.to("#s3-body", { opacity: 0, duration: 0.22, ease: "power2.in" }, 2.96);
+    window.__timelines["intro-s3"] = tl;
+  </script>
+</template>

@@ -1,0 +1,259 @@
+{
+  "summary": {
+    "when": "2026-12-10T05:58:42.021Z",
+    "voice": "Jian (Premium)",
+    "total": 20,
+    "passed": 19,
+    "medianOpenMs": 4372,
+    "medianFirstAudioMs": 3164,
+    "tokens": 205087
+  },
+  "results": [
+    {
+      "say": "박팀장이 카톡으로 말한 견적 금액이 얼마였지?",
+      "heard": "박 팀장이 카톡으로 말한 견적 금액이 얼마였지?",
+      "tools": [
+        "find_files"
+      ],
+      "answer": "박팀장이 카톡으로 확인한 견적 금액은 1,650만 원이며 VAT는 별도입니다. 착수금과 잔금은 각각 50%씩 진행하기로 했습니다.",
+      "pass": true,
+      "why": "",
+      "firstAudioMs": 3164,
+      "tokens": 6951
+    },
+    {
+      "say": "한빛커머스 견적서 최종본 열어 줘.",
+      "heard": "한빛커머스 견적서 최종본 열어줘.",
+      "tools": [
+        "open_file"
+      ],
+      "answer": "버전이 세 개 있는데, 가장 최근인 11월 14일 수정본으로 열까요?",
+      "pass": true,
+      "why": "",
+      "firstAudioMs": 2095,
+      "tokens": 8695
+    },
+    {
+      "say": "응, 그걸로 열어 줘.",
+      "heard": "음, 그걸로 열어줘.",
+      "tools": [
+        "open_file"
+      ],
+      "answer": "11월 14일 수정본을 열었습니다.",
+      "pass": true,
+      "why": "",
+      "openMs": 1779,
+      "firstAudioMs": 1675,
+      "tokens": 9270
+    },
+    {
+      "say": "그 견적서 총액만 읽어 줘.",
+      "heard": "그 견적서 총액만 읽어줘.",
+      "tools": [
+        "read_file"
+      ],
+      "answer": "부가세 별도 공급가액은 1,650만 원이고, 부가세를 포함하면 총 견적금액은 1,815만 원입니다.",
+      "pass": true,
+      "why": "",
+      "firstAudioMs": 3353,
+      "tokens": 10828
+    },
+    {
+      "say": "이 파일 파인더에서 보여 줘.",
+      "heard": "이 파일 파인더에서 보여줘.",
+      "tools": [
+        "reveal_in_finder"
+      ],
+      "answer": "파인더에서 해당 파일이 있는 위치를 보여드렸습니다.",
+      "pass": true,
+      "why": "",
+      "firstAudioMs": 1848,
+      "tokens": 10028
+    },
+    {
+      "say": "한빛커머스 용역계약서 한글 파일 열어 줘.",
+      "heard": "한빛커머스 용역계약서 한글파일 열어줘.",
+      "tools": [
+        "find_files",
+        "open_file"
+      ],
+      "answer": "한빛커머스 용역 계약서 한글 파일을 열었습니다.",
+      "pass": true,
+      "why": "",
+      "openMs": 4434,
+      "firstAudioMs": 4506,
+      "tokens": 10847
+    },
+    {
+      "say": "그 계약서에 하자보수 조건이 어떻게 돼 있어?",
+      "heard": "",
+      "tools": [],
+      "answer": "",
+      "pass": false,
+      "why": "시간 초과",
+      "tokens": 0
+    },
+    {
+      "say": "산출내역서 엑셀 파일 열어 줘.",
+      "heard": "산출내역서 엑셀 파일 열어줘.",
+      "tools": [
+        "find_files",
+        "open_file"
+      ],
+      "answer": "산출내역서 엑셀 파일을 열었습니다.",
+      "pass": true,
+      "why": "",
+      "openMs": 4479,
+      "firstAudioMs": 4508,
+      "tokens": 15094
+    },
+    {
+      "say": "박팀장이 보낸 견적 합의 메일 찾아 줘.",
+      "heard": "박팀장이 보낸 견적 합의 메일 자자하죠.",
+      "tools": [
+        "find_files"
+      ],
+      "answer": "박팀장이 보낸 견적 합의 메일은 2026년 11월 14일 발송된 이메일_20261114_견적확정_합의.eml입니다. 이 파일에서 발신자가 박지훈 팀장이고, 계약서 초안 검토 요청과 함께 합의 내용을 담고 있습니다.",
+      "pass": true,
+      "why": "",
+      "firstAudioMs": 3543,
+      "tokens": 12623
+    },
+    {
+      "say": "그 메일에서 지식재산권은 누구한테 귀속된다고 했지?",
+      "heard": "그 메일에서 지식재산권은 누구한테 귀속된다고 했지?",
+      "tools": [
+        "read_file"
+      ],
+      "answer": "지식재산권은 잔금 완납 시 한빛커머스에 귀속됩니다. 단, 니즈랩이 기존에 보유한 범용 보일러플레이트나 UI 컴포넌트 같은 건 니즈랩 소유로 남습니다.",
+      "pass": true,
+      "why": "",
+      "firstAudioMs": 3226,
+      "tokens": 14818
+    },
+    {
+      "say": "십일월 카드 명세서 열어 줘.",
+      "heard": "십일을 카드 명세서 열어줘.",
+      "tools": [
+        "find_files",
+        "open_file"
+      ],
+      "answer": "11월 카드 명세서를 열었어요. 어떤 부분을 확인하고 싶으신가요?",
+      "pass": true,
+      "why": "",
+      "openMs": 4327,
+      "firstAudioMs": 4416,
+      "tokens": 11018
+    },
+    {
+      "say": "스트림박스에서 환불받은 거 있었나?",
+      "heard": "스트림박스에서 환불받은 거 있었나?",
+      "tools": [],
+      "answer": "네, 스트림박스에서 12,500원을 환불받으셨어요.",
+      "pass": true,
+      "why": "",
+      "firstAudioMs": 889,
+      "tokens": 4249
+    },
+    {
+      "say": "실손보험 약관 최신 버전 열어 줘.",
+      "heard": "실손보험 약관 최신 버전 여러 주.",
+      "tools": [
+        "find_files",
+        "open_file"
+      ],
+      "answer": "실손보험 약관 최신 버전을 열었어요.",
+      "pass": true,
+      "why": "",
+      "openMs": 4311,
+      "firstAudioMs": 4400,
+      "tokens": 15402
+    },
+    {
+      "say": "오픈에이아이 영수증 메일 열어 줘.",
+      "heard": "OpenAI 영수증 메일 열어줘.",
+      "tools": [
+        "find_files",
+        "open_file"
+      ],
+      "answer": "OpenAI 영수증 메일을 찾아서 바로 열어드릴게요.\n\n OpenAI 영수증 메일을 열었어요.",
+      "pass": true,
+      "why": "",
+      "openMs": 5396,
+      "firstAudioMs": 1001,
+      "tokens": 19586
+    },
+    {
+      "say": "통신사 십일월 청구서 메일 찾아 줘.",
+      "heard": "통신사 십일월 청구서 메일 찾아줘.",
+      "tools": [
+        "find_files"
+      ],
+      "answer": "통신사 11월 청구서 메일을 찾아드릴게요.\n\n 코리아AI텔레콤 11월 청구서 메일을 찾았어요.",
+      "pass": true,
+      "why": "",
+      "firstAudioMs": 813,
+      "tokens": 15376
+    },
+    {
+      "say": "계산기 열어 줘.",
+      "heard": "계산기 열어줘.",
+      "tools": [
+        "open_app"
+      ],
+      "answer": "계산기를 열었어요.",
+      "pass": true,
+      "why": "",
+      "firstAudioMs": 1636,
+      "tokens": 5534
+    },
+    {
+      "say": "소리 좀 줄여 줘.",
+      "heard": "소리 좀 줄여줘.",
+      "tools": [
+        "mac_control"
+      ],
+      "answer": "소리를 줄였어요.",
+      "pass": true,
+      "why": "",
+      "firstAudioMs": 1410,
+      "tokens": 5716
+    },
+    {
+      "say": "박팀장이 카톡에서 검수 기한은 며칠이라고 했지?",
+      "heard": "박팀장이 카톡에서 검수 기한은 며칠이라고 했지.",
+      "tools": [
+        "find_files"
+      ],
+      "answer": "박팀장은 납품 후 영업일 10일 이내에 회신이 없으면 검수 완료로 간주한다고 했어요.",
+      "pass": true,
+      "why": "",
+      "firstAudioMs": 3498,
+      "tokens": 7201
+    },
+    {
+      "say": "한빛커머스 견적서 초안 열어 줘.",
+      "heard": "한빛커머스 견적서 초안 열어줘.",
+      "tools": [
+        "find_files",
+        "open_file"
+      ],
+      "answer": "초안 열었어요.",
+      "pass": true,
+      "why": "",
+      "openMs": 4372,
+      "firstAudioMs": 4507,
+      "tokens": 15913
+    },
+    {
+      "say": "무상 수정은 몇 번까지 해 주기로 했지?",
+      "heard": "무상수정은 몇 번까지 해주기로 했지?",
+      "tools": [],
+      "answer": "무상 수정은 2회까지 해 주기로 했어요.",
+      "pass": true,
+      "why": "",
+      "firstAudioMs": 794,
+      "tokens": 5938
+    }
+  ]
+}

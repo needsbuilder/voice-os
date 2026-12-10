@@ -1,0 +1,116 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #outro-steps {
+      position: absolute;
+      left: 0;
+      top: 96px;
+      height: 330px;
+      display: flex;
+      align-items: flex-end;
+      gap: 44px;
+      white-space: nowrap;
+    }
+    .outro-step small {
+      display: block;
+      font-size: 32px;
+      color: var(--dim);
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+    .outro-step strong {
+      display: block;
+      font-weight: 400;
+      letter-spacing: -0.05em;
+      line-height: 1.1;
+    }
+    #outro-st1 strong {
+      letter-spacing: -0.03em;
+      font-size: 68px;
+    }
+    #outro-st2 strong {
+      font-size: 108px;
+    }
+    #outro-st3 strong {
+      font-size: 164px;
+    }
+    .outro-arrow {
+      flex: none;
+      margin-bottom: 22px;
+    }
+    #outro-rule {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 176px;
+      height: 1px;
+      background: var(--line);
+    }
+    #outro-brand {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      display: flex;
+      align-items: center;
+      gap: 30px;
+      white-space: nowrap;
+    }
+    #outro-icon {
+      width: 112px;
+      height: 112px;
+      border-radius: 28px;
+      gap: 8px;
+    }
+    #outro-icon i {
+      width: 9px;
+      border-radius: 5px;
+    }
+    #outro-name {
+      font-size: 64px;
+      letter-spacing: -0.045em;
+      line-height: 1.1;
+    }
+    #outro-url {
+      margin-top: 8px;
+      font-size: 30px;
+      color: var(--dim);
+    }
+  </style>
+  <div id="root" data-composition-id="outro" data-width="1920" data-height="1080">
+    <div id="outro-clip" class="clip vo-clip" data-start="0" data-duration="9" data-track-index="0">
+      <div id="outro-body" class="vo-body">
+        <div id="outro-steps">
+          <div id="outro-st1" class="outro-step"><small>오늘</small><strong>내 PC 한 대</strong></div>
+          <svg id="outro-a1" class="outro-arrow" width="64" height="32" viewBox="0 0 64 32" fill="none" stroke="#8b8b87" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16 H60 M48 4 L60 16 L48 28" /></svg>
+          <div id="outro-st2" class="outro-step"><small>다음</small><strong>회사</strong></div>
+          <svg id="outro-a2" class="outro-arrow" width="64" height="32" viewBox="0 0 64 32" fill="none" stroke="#8b8b87" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16 H60 M48 4 L60 16 L48 28" /></svg>
+          <div id="outro-st3" class="outro-step"><small>그다음</small><strong>공공 기관</strong></div>
+        </div>
+        <div id="outro-rule"></div>
+        <div id="outro-brand">
+          <div id="outro-icon" class="vo-icon">
+            <i style="height: 22px"></i><i style="height: 42px"></i><i style="height: 64px"></i><i style="height: 38px"></i><i style="height: 16px"></i>
+          </div>
+          <div>
+            <div id="outro-name">Voice OS</div>
+            <div id="outro-url" class="vo-mono">github.com/needsbuilder/voice-os</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#outro-st1", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.8, ease: "expo.out" }, 0.45);
+    tl.fromTo("#outro-a1", { opacity: 0, x: -14 }, { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" }, 1.7);
+    tl.fromTo("#outro-st2", { opacity: 0, y: 30, scale: 0.94, transformOrigin: "0% 100%" }, { opacity: 1, y: 0, scale: 1, duration: 0.8, ease: "expo.out" }, 1.8);
+    tl.fromTo("#outro-a2", { opacity: 0, x: -14 }, { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" }, 3.6);
+    tl.fromTo("#outro-st3", { opacity: 0, y: 34, scale: 0.92, transformOrigin: "0% 100%" }, { opacity: 1, y: 0, scale: 1, duration: 0.9, ease: "expo.out" }, 3.75);
+    tl.fromTo("#outro-rule", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, 6.5);
+    tl.fromTo("#outro-brand", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.9, ease: "expo.out" }, 6.6);
+    window.__timelines["outro"] = tl;
+  </script>
+</template>

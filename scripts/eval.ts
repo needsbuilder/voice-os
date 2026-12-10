@@ -12,18 +12,20 @@ mkdirSync(TMP, { recursive: true });
 
 interface Case {
   say: string;
-  // 불려야 하는 도구(하나라도 불리면 통과)
+  // 불려야 하는 도구(하나라도 불리면 통과). 묻고 답하는 명령은 비워 두고 답의 내용만 본다.
   tools: string[];
   // 도구 인자, 열린 파일, 답 어딘가에 나와야 하는 것
   expect?: RegExp;
+  // 되물어야 하는 명령: 이 차례에는 파일이 열리면 안 된다
+  noOpen?: boolean;
 }
 
 // 세션 하나는 이어지는 대화 하나다
 const SESSIONS: Case[][] = [
   [
-    { say: "박팀장이 카톡으로 말한 견적 금액이 얼마였지?", tools: ["find_files"], expect: /1,?650|천육백오십/ },
-    { say: "한빛커머스 견적서 최종본 열어 줘.", tools: ["find_files"], expect: /수정본|세 개|네 개|버전|[34]개/ },
-    { say: "응, 그걸로 열어 줘.", tools: ["open_file"], expect: /v3/ },
+    { say: "박팀장이 카톡으로 말한 견적 금액이 얼마였지?", tools: [], expect: /1,?650|천육백오십/ },
+    { say: "한빛커머스 견적서 최종본 열어 줘.", tools: ["find_files", "open_file"], expect: /버전이 세 개|버전 3개/, noOpen: true },
+    { say: "응, 그걸로 열어 줘.", tools: ["open_file"], expect: /v3\(수정\)\.pdf 열림/ },
     { say: "그 견적서 총액만 읽어 줘.", tools: ["read_file"], expect: /1,?815|천팔백십오/ },
     { say: "이 파일 파인더에서 보여 줘.", tools: ["reveal_in_finder"] },
   ],
@@ -32,11 +34,11 @@ const SESSIONS: Case[][] = [
     { say: "그 계약서에 하자보수 조건이 어떻게 돼 있어?", tools: ["read_file"], expect: /하자|개월/ },
     { say: "산출내역서 엑셀 파일 열어 줘.", tools: ["open_file"], expect: /산출내역서/ },
     { say: "박팀장이 보낸 견적 합의 메일 찾아 줘.", tools: ["find_files"], expect: /견적확정|합의/ },
-    { say: "그 메일에서 지식재산권은 누구한테 귀속된다고 했지?", tools: ["read_file", "find_files"], expect: /한빛커머스/ },
+    { say: "그 메일에서 지식재산권은 누구한테 귀속된다고 했지?", tools: [], expect: /한빛커머스/ },
   ],
   [
     { say: "십일월 카드 명세서 열어 줘.", tools: ["open_file"], expect: /카드명세서/ },
-    { say: "스트림박스에서 환불받은 거 있었나?", tools: ["find_files"], expect: /환불/ },
+    { say: "스트림박스에서 환불받은 거 있었나?", tools: [], expect: /환불/ },
     { say: "실손보험 약관 최신 버전 열어 줘.", tools: ["open_file"], expect: /2026최신/ },
     { say: "오픈에이아이 영수증 메일 열어 줘.", tools: ["open_file"], expect: /OpenAI/ },
     { say: "통신사 십일월 청구서 메일 찾아 줘.", tools: ["find_files"], expect: /텔레콤|청구/ },
@@ -44,9 +46,9 @@ const SESSIONS: Case[][] = [
   [
     { say: "계산기 열어 줘.", tools: ["open_app"], expect: /Calculator|계산기/ },
     { say: "소리 좀 줄여 줘.", tools: ["mac_control"], expect: /volume_down/ },
-    { say: "박팀장이 카톡에서 검수 기한은 며칠이라고 했지?", tools: ["find_files"], expect: /10일|열흘|십 ?일/ },
+    { say: "박팀장이 카톡에서 검수 기한은 며칠이라고 했지?", tools: [], expect: /10일|열흘|십 ?일/ },
     { say: "한빛커머스 견적서 초안 열어 줘.", tools: ["open_file"], expect: /초안/ },
-    { say: "무상 수정은 몇 번까지 해 주기로 했지?", tools: ["find_files", "read_file"], expect: /2회|두 번|두 차례/ },
+    { say: "무상 수정은 몇 번까지 해 주기로 했지?", tools: [], expect: /2회|두 번|두 차례/ },
   ],
 ];
 
@@ -86,6 +88,12 @@ async function runSession(cases: Case[], offset: number): Promise<Result[]> {
     events.push({ ...event, _at: performance.now() });
   });
   while (state !== "listening") await sleep(50);
+  // EVAL_PTT=1이면 눌러서 말하기(서버 VAD 없이 직접 끊기)로 잰다
+  const PTT = !!process.env.EVAL_PTT;
+  if (PTT) {
+    ws.send(JSON.stringify({ type: "mode", pushToTalk: true }));
+    await sleep(500);
+  }
 
   const results: Result[] = [];
   for (const [i, test] of cases.entries()) {
@@ -96,16 +104,18 @@ async function runSession(cases: Case[], offset: number): Promise<Result[]> {
       ws.send(JSON.stringify({ type: "audio", data: SILENCE }));
       await sleep(100);
     }
+    if (PTT) ws.send(JSON.stringify({ type: "talk", down: true }));
     for (let at = 0; at < pcm.length; at += CHUNK) {
       ws.send(JSON.stringify({ type: "audio", data: b64(pcm.subarray(at, at + CHUNK)) }));
       await sleep(100);
     }
+    if (PTT) ws.send(JSON.stringify({ type: "talk", down: false }));
     const spokeAt = performance.now();
     // 답이 끝날 때까지 조용한 소리를 계속 보낸다
     let finished = false;
     let quietSince = 0;
     while (performance.now() - spokeAt < 30000) {
-      ws.send(JSON.stringify({ type: "audio", data: SILENCE }));
+      if (!PTT) ws.send(JSON.stringify({ type: "audio", data: SILENCE }));
       await sleep(100);
       const said = events.some((e) => e.type === "assistant" && e.final);
       if (said && state === "listening") {
@@ -122,6 +132,7 @@ async function runSession(cases: Case[], offset: number): Promise<Result[]> {
     const tools = toolEvents.map((e) => e.name as string);
     const answer = events.filter((e) => e.type === "assistant" && e.final).map((e) => e.text).join(" ");
     const opened = events.filter((e) => e.type === "opened");
+    // 답은 실제로 말한 것만, 열림은 실제로 열린 것만 본다
     const haystack = [
       answer,
       ...toolEvents.map((e) => e.args),
@@ -129,8 +140,9 @@ async function runSession(cases: Case[], offset: number): Promise<Result[]> {
       ...events.filter((e) => e.type === "tool" && e.status === "done").map((e) => e.summary ?? ""),
       ...events.filter((e) => e.type === "results").map((e) => e.hits.slice(0, 3).map((h: any) => h.name).join(" ")),
     ].join(" ");
-    const toolOk = test.tools.some((name) => tools.includes(name));
-    const expectOk = !test.expect || test.expect.test(haystack);
+    const toolOk = !test.tools.length || test.tools.some((name) => tools.includes(name));
+    const expectOk =
+      (!test.expect || test.expect.test(test.tools.length ? haystack : answer)) && !(test.noOpen && opened.length);
     const openedAt = opened[0]?._at;
     const tokens = events
       .filter((e) => e.type === "call" && e.entry.kind === "qwen")
@@ -158,6 +170,12 @@ async function runSession(cases: Case[], offset: number): Promise<Result[]> {
   return results;
 }
 
+// 한 문장만 넣어 볼 때: EVAL_SAY="문장 하나|이어서 한 문장" bun scripts/eval.ts
+if (process.env.EVAL_SAY) {
+  await runSession(process.env.EVAL_SAY.split("|").map((say) => ({ say, tools: [] })), 100);
+  process.exit(0);
+}
+
 const all: Result[] = [];
 let offset = 0;
 for (const session of SESSIONS) {
@@ -172,6 +190,7 @@ const median = (values: number[]) => {
 const summary = {
   when: new Date().toISOString(),
   voice: VOICE,
+  mode: process.env.EVAL_PTT ? "눌러서 말하기" : "항상 듣기(semantic VAD)",
   total: all.length,
   passed: all.filter((r) => r.pass).length,
   medianOpenMs: median(all.filter((r) => r.pass && r.openMs).map((r) => r.openMs!)),
@@ -179,5 +198,5 @@ const summary = {
   tokens: all.reduce((sum, r) => sum + r.tokens, 0),
 };
 console.log("\n", summary);
-writeFileSync(join(import.meta.dir, "..", "docs", "eval-result.json"), JSON.stringify({ summary, results: all }, null, 2));
+writeFileSync(join(import.meta.dir, "..", "docs", process.env.EVAL_PTT ? "eval-result-ptt.json" : "eval-result.json"), JSON.stringify({ summary, results: all }, null, 2));
 process.exit(0);

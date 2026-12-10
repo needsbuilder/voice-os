@@ -1,0 +1,107 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #s2-body {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    #s2-bubble {
+      display: flex;
+      align-items: center;
+      gap: 30px;
+      padding: 38px 54px 38px 46px;
+      border-radius: 44px 44px 44px 12px;
+      background: var(--ink);
+      color: var(--paper);
+      font-size: 62px;
+      letter-spacing: -0.04em;
+      white-space: nowrap;
+    }
+    #s2-wave {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      height: 64px;
+    }
+    #s2-wave i {
+      display: block;
+      width: 8px;
+      border-radius: 4px;
+      background: var(--paper);
+    }
+    #s2-search {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+      width: 1300px;
+      height: 124px;
+      margin-top: 84px;
+      padding: 0 40px;
+      border: 1.5px solid #cfcfca;
+      border-radius: 20px;
+      background: #fff;
+      font-size: 50px;
+      letter-spacing: -0.04em;
+      white-space: nowrap;
+    }
+    #s2-search svg {
+      flex: none;
+    }
+    #s2-typed span {
+      display: none;
+      white-space: pre;
+    }
+    #s2-caret {
+      display: inline-block;
+      width: 3px;
+      height: 56px;
+      margin-left: 4px;
+      background: var(--ink);
+      vertical-align: -10px;
+    }
+    #s2-none {
+      margin-top: 34px;
+      margin-left: 6px;
+      font-size: 44px;
+      font-weight: 500;
+      color: var(--accent);
+    }
+  </style>
+  <div id="root" data-composition-id="intro-s2" data-width="1920" data-height="1080">
+    <div id="s2-clip" class="clip vo-clip" data-start="0" data-duration="8" data-track-index="0">
+      <div id="s2-body" class="vo-body">
+        <div id="s2-bubble">
+          <div id="s2-wave">
+            <i style="height: 18px"></i><i style="height: 36px"></i><i style="height: 58px"></i><i style="height: 32px"></i><i style="height: 14px"></i>
+          </div>
+          <div id="s2-quote">“지난달 박팀장이 카톡으로 보낸 그 견적서”</div>
+        </div>
+        <div id="s2-search">
+          <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="#8b8b87" stroke-width="3" stroke-linecap="round">
+            <circle cx="21" cy="21" r="13" />
+            <path d="M31 31 L42 42" />
+          </svg>
+          <div id="s2-typed"><span>지</span><span>난</span><span>달</span><span> </span><span>박</span><span>팀</span><span>장</span><span>이</span><span> </span><span>카</span><span>톡</span><span>으</span><span>로</span><span> </span><span>보</span><span>낸</span><span> </span><span>그</span><span> </span><span>견</span><span>적</span><span>서</span><i id="s2-caret"></i></div>
+        </div>
+        <div id="s2-none">결과 없음</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s2-body", { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power1.out" }, 0);
+    tl.fromTo("#s2-bubble", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.9, ease: "expo.out" }, 0.1);
+    tl.fromTo("#s2-search", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.8, ease: "expo.out" }, 3.5);
+    document.querySelectorAll("#s2-typed span").forEach((ch, i) => {
+      tl.set(ch, { display: "inline" }, 4.25 + i * 0.082);
+    });
+    tl.fromTo("#s2-none", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.6, ease: "expo.out" }, 6.6);
+    tl.to("#s2-body", { opacity: 0, duration: 0.22, ease: "power2.in" }, 7.76);
+    window.__timelines["intro-s2"] = tl;
+  </script>
+</template>

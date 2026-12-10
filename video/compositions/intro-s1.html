@@ -1,0 +1,32 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #s1-body {
+      display: flex;
+      align-items: center;
+    }
+    #s1-title {
+      font-size: 136px;
+    }
+  </style>
+  <div id="root" data-composition-id="intro-s1" data-width="1920" data-height="1080">
+    <div id="s1-clip" class="clip vo-clip" data-start="0" data-duration="3.7" data-track-index="0">
+      <div id="s1-body" class="vo-body">
+        <h1 id="s1-title" class="vo-title">
+          <span id="s1-l1">파일은 이름이 아니라</span>
+          <span id="s1-l2" class="vo-dim">맥락으로 기억한다</span>
+        </h1>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s1-l1", { opacity: 0, y: 32 }, { opacity: 1, y: 0, duration: 0.9, ease: "expo.out" }, 0.3);
+    tl.fromTo("#s1-l2", { opacity: 0, y: 32 }, { opacity: 1, y: 0, duration: 0.9, ease: "expo.out" }, 1.9);
+    tl.fromTo("#s1-body", { opacity: 1 }, { opacity: 0, duration: 0.22, ease: "power2.in" }, 3.46);
+    window.__timelines["intro-s1"] = tl;
+  </script>
+</template>

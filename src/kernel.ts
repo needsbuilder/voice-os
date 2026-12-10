@@ -32,6 +32,10 @@ export const INSTRUCTIONS = `너는 Voice OS다. 사용자의 맥에서 도는 �
 
 type Send = (event: Record<string, unknown>) => void;
 
+// "열어 드릴게요", "열었습니다"처럼 실행을 말하는 문장
+const CLAIMS_ACTION =
+  /(열|띄우|띄워|보여|실행|붙여|적어|계산|만들|찾아)[^.?!]{0,12}(드릴게요|드리겠습니다|할게요|하겠습니다|볼게요|보겠습니다)|열었습니다|열었어요|열어 ?드렸|실행했습니다|만들었습니다|붙였습니다/;
+
 interface PendingCall {
   call_id: string;
   name: string;
@@ -49,6 +53,16 @@ export class Kernel {
   private assistantText = "";
   private fallback: TextKernel;
   private retries = 0;
+  // 세션이 끊겼다 다시 붙을 때 되살릴 대화 기록
+  private history: { role: "user" | "assistant"; text: string }[] = [];
+  private everConnected = false;
+  private lastResponseAt = Date.now();
+  private keepalive = false;
+  private keepaliveTimer?: ReturnType<typeof setInterval>;
+  private userSpeaking = false;
+  private pushToTalk = false;
+  private toolsThisTurn = 0;
+  private nudged = false;
 
   constructor(private toClient: Send) {
     this.ctx = newToolContext((event) => this.toClient(event));
@@ -64,6 +78,11 @@ export class Kernel {
 
     ws.addEventListener("open", () => {
       this.retries = 0;
+      this.lastResponseAt = Date.now();
+      this.keepalive = false;
+      this.responding = false;
+      this.pending = [];
+      this.startKeepalive();
       recordCall({
         kind: "qwen",
         label: config.realtimeModel,
@@ -71,21 +90,9 @@ export class Kernel {
         ms: Math.round(performance.now() - started),
         ok: true,
       });
-      this.send({
-        type: "session.update",
-        session: {
-          modalities: ["text", "audio"],
-          voice: config.voice,
-          instructions: INSTRUCTIONS,
-          turn_detection: { type: "semantic_vad" },
-          input_audio_transcription: { model: config.asrModel },
-          audio: {
-            input: { format: { type: "pcm", sample_rate: 16000 } },
-            output: { voice: config.voice, format: { type: "pcm", sample_rate: 24000 } },
-          },
-          tools: toolDefinitions(),
-        },
-      });
+      this.updateSession();
+      this.restoreHistory();
+      this.everConnected = true;
     });
 
     ws.addEventListener("message", (message) => {
@@ -113,8 +120,100 @@ export class Kernel {
     ws.addEventListener("error", () => {});
   }
 
+  private updateSession(): void {
+    this.send({
+      type: "session.update",
+      session: {
+        modalities: ["text", "audio"],
+        voice: config.voice,
+        instructions: INSTRUCTIONS,
+        // 눌러서 말하기에서는 서버가 말의 끝을 재지 않고, 키를 뗄 때 우리가 끊어 준다
+        turn_detection: this.pushToTalk ? null : { type: "semantic_vad" },
+        input_audio_transcription: { model: config.asrModel },
+        audio: {
+          input: { format: { type: "pcm", sample_rate: 16000 } },
+          output: { voice: config.voice, format: { type: "pcm", sample_rate: 24000 } },
+        },
+        tools: toolDefinitions(),
+      },
+    });
+  }
+
+  // 다시 붙은 세션은 앞의 대화를 모른다. 글자로 되살려 준다.
+  private restoreHistory(): void {
+    if (!this.everConnected) return;
+    for (const turn of this.history.slice(-14)) {
+      this.send({
+        type: "conversation.item.create",
+        item: {
+          type: "message",
+          role: turn.role,
+          content: [{ type: turn.role === "user" ? "input_text" : "text", text: turn.text }],
+        },
+      });
+    }
+    recordCall({
+      kind: "qwen",
+      label: config.realtimeModel,
+      detail: `세션 다시 연결, 대화 ${Math.min(this.history.length, 14)}개 되살림`,
+      ok: true,
+    });
+  }
+
+  private remember(role: "user" | "assistant", text: string): void {
+    if (!text.trim()) return;
+    this.history.push({ role, text: text.slice(0, 1800) });
+    if (this.history.length > 40) this.history.shift();
+  }
+
+  // 5분 동안 응답이 없으면 서버가 세션을 끊는다. 쉬는 동안 소리 없는 짧은 응답으로 이어 둔다.
+  private startKeepalive(): void {
+    clearInterval(this.keepaliveTimer);
+    this.keepaliveTimer = setInterval(() => {
+      if (!this.online || this.responding || this.userSpeaking || this.keepalive) return;
+      if (Date.now() - this.lastResponseAt < 200_000) return;
+      this.keepalive = true;
+      this.send({
+        type: "response.create",
+        response: { modalities: ["text"], instructions: "마침표 하나만 출력한다. 도구를 호출하지 않는다." },
+      });
+    }, 20_000);
+  }
+
+  // 눌러서 말하기: 시끄러운 곳에서 잡음이 말로 잡히지 않게 한다
+  setPushToTalk(on: boolean): void {
+    if (this.pushToTalk === on) return;
+    this.pushToTalk = on;
+    this.updateSession();
+  }
+
+  talk(down: boolean): void {
+    if (!this.pushToTalk || !this.online) return;
+    if (down) {
+      this.interrupt();
+      this.send({ type: "input_audio_buffer.clear" });
+      this.userSpeaking = true;
+      this.toClient({ type: "state", state: "hearing" });
+    } else {
+      this.userSpeaking = false;
+      this.beginTurn();
+      this.send({ type: "input_audio_buffer.commit" });
+      this.send({ type: "response.create" });
+      this.toClient({ type: "state", state: "thinking" });
+    }
+  }
+
+  private beginTurn(): void {
+    this.ctx.turn++;
+    this.toolsThisTurn = 0;
+    this.nudged = false;
+    this.turnStartedAt = performance.now();
+    this.firstAudioLogged = false;
+  }
+
   close(): void {
     this.closed = true;
+    clearInterval(this.keepaliveTimer);
     try {
       this.ws?.close();
     } catch {}
@@ -138,14 +237,13 @@ export class Kernel {
 
   // 글자 입력 예비 경로: 같은 실시간 세션에 글자로 넣는다
   sendText(text: string): void {
-    this.ctx.turn++;
+    this.beginTurn();
+    this.remember("user", text);
     if (!this.online) {
       void this.fallback.sendText(text);
       return;
     }
     this.interrupt();
-    this.turnStartedAt = performance.now();
-    this.firstAudioLogged = false;
     this.toClient({ type: "user", text, final: true });
     this.send({
       type: "conversation.item.create",
@@ -160,6 +258,14 @@ export class Kernel {
   }
 
   private async onEvent(event: any): Promise<void> {
+    // 세션 유지용 응답은 화면에도 기록에도 남기지 않는다
+    if (this.keepalive && event.type.startsWith("response.")) {
+      if (event.type === "response.done") {
+        this.keepalive = false;
+        this.lastResponseAt = Date.now();
+      }
+      return;
+    }
     switch (event.type) {
       case "session.created":
         this.toClient({ type: "state", state: "ready", model: config.realtimeModel });
@@ -169,13 +275,13 @@ export class Kernel {
         break;
       case "input_audio_buffer.speech_started":
         // 끼어들기: 말하던 것을 멈추고 듣는다
+        this.userSpeaking = true;
         this.interrupt();
         this.toClient({ type: "state", state: "hearing" });
         break;
       case "input_audio_buffer.speech_stopped":
-        this.ctx.turn++;
-        this.turnStartedAt = performance.now();
-        this.firstAudioLogged = false;
+        this.userSpeaking = false;
+        this.beginTurn();
         this.toClient({ type: "state", state: "thinking" });
         break;
       case "conversation.item.input_audio_transcription.delta":
@@ -189,6 +295,7 @@ export class Kernel {
           ok: true,
           result: String(event.transcript ?? "").slice(0, 80),
         });
+        this.remember("user", String(event.transcript ?? ""));
         this.toClient({ type: "user", text: event.transcript ?? "", final: true });
         break;
       case "response.created":
@@ -217,6 +324,7 @@ export class Kernel {
         break;
       case "response.done":
         this.responding = false;
+        this.lastResponseAt = Date.now();
         await this.afterResponse(event);
         break;
       case "error":
@@ -253,16 +361,35 @@ export class Kernel {
     });
     if (usage) this.toClient({ type: "usage", usage });
 
+    this.remember("assistant", this.assistantText);
     if (!calls.length) {
+      // 하겠다고 말만 하고 도구를 부르지 않았으면 한 번 더 시킨다
+      if (!this.toolsThisTurn && !this.nudged && CLAIMS_ACTION.test(this.assistantText) && !/[?？]\s*$|까요\W*$/.test(this.assistantText.trim())) {
+        this.nudged = true;
+        recordCall({ kind: "qwen", label: config.realtimeModel, detail: "말만 하고 실행하지 않음, 도구 호출을 다시 요청", ok: true });
+        this.send({
+          type: "conversation.item.create",
+          item: {
+            type: "message",
+            role: "user",
+            content: [{ type: "input_text", text: "(시스템 알림) 방금 하겠다고 말한 동작이 아직 실행되지 않았다. 설명하지 말고 지금 바로 해당 도구를 호출하라." }],
+          },
+        });
+        this.send({ type: "response.create" });
+        this.toClient({ type: "state", state: "working" });
+        return;
+      }
       this.toClient({ type: "state", state: "listening" });
       return;
     }
 
+    this.toolsThisTurn += calls.length;
     this.toClient({ type: "state", state: "working" });
     for (const call of calls) {
       this.toClient({ type: "tool", name: call.name, args: call.arguments, status: "running" });
       const output = await runTool(call.name, call.arguments, this.ctx);
       this.toClient({ type: "tool", name: call.name, args: call.arguments, status: "done", summary: summarizeOutput(output) });
+      this.remember("assistant", `(도구 ${call.name} 실행 결과) ${output}`);
       this.send({
         type: "conversation.item.create",
         item: { type: "function_call_output", call_id: call.call_id, output },
