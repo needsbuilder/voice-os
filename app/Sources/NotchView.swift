@@ -9,7 +9,7 @@ struct NotchView: View {
     static let ear: CGFloat = 32
     private let mascotSize: CGFloat = 24
     // 노치 크기가 들쑥날쑥하지 않게 항상 같은 폭으로 고정
-    private let leftEar: CGFloat = 52
+    private let leftEar: CGFloat = 36
     private let rightEar: CGFloat = 92
 
     private var active: Bool { model.phase != .idle && !model.activity.isEmpty }
@@ -70,9 +70,6 @@ struct NotchView: View {
                     // 왼쪽 귀
                     HStack(spacing: 5) {
                         Spacer(minLength: 0)
-                        if model.phase == .hearing {
-                            MiniWaveform(level: model.level, time: t, color: statusColor)
-                        }
                         ZStack(alignment: .topTrailing) {
                             Mascot(phase: model.phase, level: model.level, mood: active ? .auto : pose.mood)
                                 .frame(width: mascotSize, height: mascotSize)
