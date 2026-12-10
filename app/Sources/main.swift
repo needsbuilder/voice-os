@@ -124,11 +124,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notchWidth = screen.frame.width - left.width - right.width - 8
             barHeight = max(screen.safeAreaInsets.top, barHeight)
         }
-        let size = NSSize(width: notchWidth + NotchView.ear * 2, height: barHeight)
+        let panelWidth = max(notchWidth + 240, 460)
+        let panelHeight = barHeight + 190
         let frame = NSRect(
-            x: screen.frame.midX - size.width / 2,
-            y: screen.frame.maxY - size.height,
-            width: size.width, height: size.height
+            x: screen.frame.midX - panelWidth / 2,
+            y: screen.frame.maxY - panelHeight,
+            width: panelWidth, height: panelHeight
         )
         panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
@@ -228,6 +229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func newConversation() {
+        model.clearBubble()
         link.send(["type": "reset"])
     }
 
