@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { parsedPath } from "../autorag";
 import { timed } from "../calllog";
 import { ROOT } from "../config";
 import { resolveFile } from "./open";
@@ -12,7 +13,7 @@ const PROJECT = process.env.VOICE_OS_CODE_DIR ?? join(ROOT, "demo-project");
 export const codeAgent: ToolSpec = {
   name: "code_agent",
   description:
-    "터미널을 열어 Claude Code를 켜고 코딩 일을 시킨다. 사용자가 클로드 코드에게 시켜 달라, 코드를 고쳐 달라, 기능을 만들어 달라고 하면 호출한다. 참고할 문서가 있으면 find_files로 찾아 file에 넣는다.",
+    "터미널을 열어 Claude Code를 켜고 코딩 일을 시킨다. 사용자가 클로드 코드에게 시켜 달라, 웹사이트나 기능을 만들어 달라, 코드를 고쳐 달라고 하면 호출한다. 사용자가 어떤 문서 내용으로 만들라고 하면 find_files로 그 문서를 찾아 path를 file에 넣는다.",
   parameters: {
     type: "object",
     properties: {
@@ -26,14 +27,18 @@ export const codeAgent: ToolSpec = {
     if (!task) return { error: "시킬 일이 비어 있습니다." };
     if (!existsSync(PROJECT)) return { error: `프로젝트 폴더가 없습니다: ${PROJECT}` };
     const file = args.file ? resolveFile(args.file, ctx) : undefined;
-    const prompt = file ? `${task}\n\n참고 파일: ${file}` : task;
+    // 한글이나 PDF는 Claude Code가 바로 읽기 어렵다. AutoRAG가 Markdown으로 바꿔 둔 본문을 같이 넘긴다.
+    const readable = file ? parsedPath(file) : undefined;
+    const prompt = file
+      ? `${task}\n\n참고 문서: ${basename(file)}\n이 문서의 본문(Markdown): ${readable ?? file}\n위 본문을 먼저 읽고 그 내용을 바탕으로 작업해 주세요.`
+      : task;
 
     // 따옴표가 섞여도 안전하게, 시킬 말은 파일로 넘긴다
     const dir = join(tmpdir(), "voice-os");
     mkdirSync(dir, { recursive: true });
     const promptFile = join(dir, `claude-task-${Date.now()}.txt`);
     writeFileSync(promptFile, prompt);
-    const command = `cd '${PROJECT}' && clear && claude "$(cat '${promptFile}')"`;
+    const command = `cd '${PROJECT}' && clear && claude --permission-mode acceptEdits "$(cat '${promptFile}')"`;
     const script = `tell application "Terminal"\nactivate\ndo script "${command.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"\nend tell`;
     await timed(
       "driver",

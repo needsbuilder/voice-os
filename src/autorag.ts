@@ -149,12 +149,17 @@ export function identicalCopies(path: string): string[] {
   return exactGroups.find((group) => group.includes(path))?.filter((file) => file !== path) ?? [];
 }
 
-// AutoRAG가 파싱해 둔 본문(PDF, HWPX, XLSX, EML 모두 Markdown으로 바뀌어 있다)
-export function parsedText(path: string): string | undefined {
+// AutoRAG가 파싱해 둔 본문 파일의 위치(PDF, HWPX, XLSX, EML 모두 Markdown으로 바뀌어 있다)
+export function parsedPath(path: string): string | undefined {
   const base = join(config.autoragWorkspace, ".autorag", "minsync", "files");
   for (const candidate of [path, ...identicalCopies(path)]) {
     const parsed = join(base, relative(ROOT, candidate) + ".md");
-    if (existsSync(parsed)) return readFileSync(parsed, "utf8");
+    if (existsSync(parsed)) return parsed;
   }
   return undefined;
+}
+
+export function parsedText(path: string): string | undefined {
+  const parsed = parsedPath(path);
+  return parsed ? readFileSync(parsed, "utf8") : undefined;
 }
