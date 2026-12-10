@@ -49,6 +49,11 @@ const server = Bun.serve({
       kernel.sendText((await req.text()).trim());
       return Response.json({ ok: true });
     }
+    // 맥 앱에 시키기: /api/shell?do=record (녹화 켜고 끄기), do=vision (화면 같이 보기)
+    if (req.method === "POST" && url.pathname === "/api/shell") {
+      broadcast({ type: "shell", do: url.searchParams.get("do") });
+      return Response.json({ ok: true });
+    }
     if (req.method === "POST" && url.pathname === "/api/reset") {
       kernel.reset();
       return Response.json({ ok: true });
@@ -117,7 +122,7 @@ const server = Bun.serve({
           kernel.setPushToTalk(msg.pushToTalk === true);
           break;
         case "talk":
-          kernel.talk(msg.down === true);
+          kernel.talk(msg.down === true, msg.cancel === true);
           break;
         case "reset":
           kernel.reset();

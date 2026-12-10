@@ -198,8 +198,15 @@ export class Kernel {
     this.toClient({ type: "mode", pushToTalk: on });
   }
 
-  talk(down: boolean): void {
+  talk(down: boolean, cancel = false): void {
     if (!this.pushToTalk || !this.online) return;
+    if (!down && cancel) {
+      // 스치듯 눌린 것: 들은 것을 버리고 아무 일도 하지 않는다
+      this.userSpeaking = false;
+      this.send({ type: "input_audio_buffer.clear" });
+      this.toClient({ type: "state", state: "listening" });
+      return;
+    }
     if (down) {
       this.userStartAt = Date.now();
       this.interrupt();

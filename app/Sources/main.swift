@@ -14,6 +14,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var modeItem: NSMenuItem!
     private var core: Process?
     private var talking = false
+    private var talkStartedAt = Date.distantPast
+    private var keyMonitor: Any?
+    private var keyTimer: Timer?
+    private var vision = false
+    private var visionItem: NSMenuItem!
     private var micState = "asking"
     private var hotkeyOK = false
     private let recorder = Recorder()
@@ -65,6 +70,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkeyOK = hotkey.register()
         if !hotkeyOK { NSLog("VoiceOS: 단축키 ⌃⌥Space를 등록하지 못했습니다") }
         reportStatus()
+
+        // 키 하나로 말하기: 오른쪽 Option을 누른 동안 듣는다. 다른 앱 위에서 키를 보려면 손쉬운 사용 권한이 필요하다.
+        let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(prompt)
+        installSingleKey()
+        keyTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.installSingleKey() }
+    }
+
+    private func installSingleKey() {
+        guard keyMonitor == nil, AXIsProcessTrusted() else { return }
+        keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+            guard event.keyCode == 61 else { return } // 오른쪽 Option
+            let down = event.modifierFlags.contains(.option)
+            DispatchQueue.main.async { self?.talk(down) }
+        }
+        keyTimer?.invalidate()
+        reportStatus("single key ready")
     }
 
     private func reportStatus(_ note: String = "") {
@@ -115,8 +137,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         modeItem = NSMenuItem(title: "항상 듣기", action: #selector(toggleMode), keyEquivalent: "")
         modeItem.target = self
-        menu.addItem(withTitle: "누른 채 말하기  ⌃⌥Space", action: nil, keyEquivalent: "")
+        menu.addItem(withTitle: "누른 채 말하기: 오른쪽 ⌥  (또는 ⌃⌥Space)", action: nil, keyEquivalent: "")
         menu.addItem(modeItem)
+        visionItem = item("화면 같이 보기", #selector(toggleVision))
+        menu.addItem(visionItem)
         menu.addItem(.separator())
         menu.addItem(item("새 대화", #selector(newConversation)))
         menu.addItem(item("검사 창 열기", #selector(openInspector)))
@@ -127,7 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.recordItem.title = recording ? "시연 녹화 끝내기 (\(note))" : "시연 녹화 시작"
                 self?.statusItem.button?.image = NSImage(
                     systemSymbolName: recording ? "record.circle.fill" : "waveform", accessibilityDescription: "Voice OS")
-                if !recording, !note.isEmpty { NSLog("VoiceOS: 녹화 \(note)") }
+                self?.reportStatus(recording ? "recording \(note)" : "recording stopped \(note)")
             }
         }
         menu.addItem(.separator())
@@ -155,6 +179,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.open(URL(string: "http://127.0.0.1:\(port)/?live")!)
     }
 
+    @objc private func toggleVision() {
+        vision.toggle()
+        visionItem.state = vision ? .on : .off
+        reportStatus(vision ? "vision on" : "vision off")
+    }
+
     @objc private func toggleRecording() {
         recorder.toggle(into: URL(fileURLWithPath: root).appendingPathComponent("recordings"))
     }
@@ -170,16 +200,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if down {
             guard !talking else { return }
             talking = true
+            talkStartedAt = Date()
             audio.flush()
             link.send(["type": "talk", "down": true])
             reportStatus("talk")
         } else {
             guard talking else { return }
+            // 스치듯 눌린 것은 말이 아니다
+            if Date().timeIntervalSince(talkStartedAt) < 0.35 {
+                talking = false
+                link.send(["type": "talk", "down": false, "cancel": true])
+                return
+            }
             // 말끝이 잘리지 않게 조금 더 듣고 끊는다
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
                 guard let self else { return }
                 self.talking = false
-                self.link.send(["type": "talk", "down": false])
+                guard self.vision else {
+                    self.link.send(["type": "talk", "down": false])
+                    return
+                }
+                // 화면 같이 보기: 말을 보내기 직전에 지금 화면 한 장을 붙인다
+                Task {
+                    if let shot = await ScreenEye.jpeg() {
+                        self.link.send(["type": "image", "data": shot.base64EncodedString()])
+                    } else {
+                        self.reportStatus("화면을 찍지 못했습니다(화면 기록 권한 확인)")
+                    }
+                    self.link.send(["type": "talk", "down": false])
+                }
             }
         }
     }
@@ -191,6 +240,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let text = event["data"] as? String, let pcm = Data(base64Encoded: text) { audio.play(pcm) }
         case "flush":
             audio.flush()
+        case "shell":
+            // 코어를 거쳐 들어오는 앱 조작: 녹화 켜고 끄기, 화면 같이 보기
+            DispatchQueue.main.async { [weak self] in
+                switch event["do"] as? String ?? "" {
+                case "record": self?.toggleRecording()
+                case "vision": self?.toggleVision()
+                default: break
+                }
+            }
         default:
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
