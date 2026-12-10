@@ -127,18 +127,16 @@ struct NotchView: View {
     }
 
     private var speechBubble: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .center, spacing: 6) {
             if !model.userText.isEmpty || !model.engineTag.isEmpty {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HStack(spacing: 6) {
                     if !model.userText.isEmpty {
                         Text("“\(model.userText)”")
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(.white.opacity(0.62))
+                            .multilineTextAlignment(.center)
                             .lineLimit(2)
-                    } else {
-                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 4)
                     if !model.engineTag.isEmpty {
                         Text(model.engineTag)
                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
@@ -146,6 +144,7 @@ struct NotchView: View {
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
                             .background(Color.white.opacity(0.09), in: Capsule())
+                            .fixedSize()
                     }
                 }
             }
@@ -154,6 +153,7 @@ struct NotchView: View {
                 Text(model.replyText)
                     .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
                     .lineSpacing(3)
                     .lineLimit(4)
                     .fixedSize(horizontal: false, vertical: true)
@@ -173,9 +173,9 @@ struct NotchView: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 18)
         .padding(.vertical, 12)
-        .frame(minWidth: 220, maxWidth: 420, alignment: .leading)
+        .frame(minWidth: 220, maxWidth: 420, alignment: .center)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(Color(red: 0.07, green: 0.07, blue: 0.08).opacity(0.93))
