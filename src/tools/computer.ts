@@ -2,12 +2,13 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recordCall } from "../calllog";
+import { resolveApp } from "../apps";
 import { chat } from "../qwen";
 import type { ToolContext, ToolSpec } from "./types";
 
 // 화면을 읽고 다음 행동을 정하는 일은 판단이 중요해 플래그십 모델에 맡긴다
 const MODEL = process.env.QWEN_AGENT_MODEL ?? "qwen4-max";
-const MAX_STEPS = 8;
+const MAX_STEPS = 10;
 const MAX_ACTIONS_PER_STEP = 14;
 const TREE_LIMIT = 6000;
 const MARKS = "①②③④⑤⑥⑦⑧⑨";
@@ -26,7 +27,8 @@ interface Task {
 }
 
 interface Action {
-  action: "click" | "type" | "press_key" | "done";
+  action: "click" | "type" | "press_key" | "menu" | "done";
+  path?: string[];
   element_token?: string | number;
   label?: string;
   text?: string;
@@ -122,6 +124,7 @@ const SYSTEM = `너는 맥 앱 하나를 조작하는 에이전트다. 앱 창�
 - {"action":"click","label":"곱하기","element_token":"<스냅샷>:<행 번호>"} : 트리의 [N] 행을 누른다. label은 그 행의 괄호나 따옴표 안 이름을 그대로 쓴다(예: 숫자 6 버튼은 "6"). 토큰은 "스냅샷 ID:N"이다.
 - {"action":"type","text":"...","element_token":"..."} : 글자를 넣는다. element_token은 글자 칸의 토큰(없으면 포커스된 칸).
 - {"action":"press_key","key":"return","modifiers":["cmd"]} : 키 하나를 누른다. modifiers는 생략 가능.
+- {"action":"menu","path":["파일","새로운 문서"]} : 메뉴 막대의 항목을 고른다. path는 맨 위 메뉴부터 항목까지의 이름이고, 앱의 표시 언어(대개 한국어) 그대로 쓴다.
 - {"action":"done","result":"..."} : 목표를 이뤘을 때. result는 결과를 한국어 한 문장으로(계산이면 화면에 보이는 답을 그대로).
 규칙:
 - 지금 트리로 확실히 알 수 있는 행동은 actions에 순서대로 한꺼번에 넣는다(예: 계산기 버튼 여러 개).
@@ -130,9 +133,12 @@ const SYSTEM = `너는 맥 앱 하나를 조작하는 에이전트다. 앱 창�
 - 계산기는 새 계산 전에 "모두 지우기"가 있으면 먼저 누른다.`;
 
 async function runTask(task: Task, index: number, ctx: ToolContext, fresh: boolean) {
-  const app = String(task.app ?? "").trim();
+  // 말로 부른 이름(카톡, 계산기)을 이 맥에 깔린 실제 앱으로 푼다
+  const spoken = String(task.app ?? "").trim();
+  const resolved = spoken ? await resolveApp(spoken) : undefined;
+  const app = resolved?.name ?? spoken;
   const goal = String(task.goal ?? "").trim();
-  const badge = `${MARKS[index] ?? index + 1} ${APP_LABELS[app.toLowerCase()] ?? app}`;
+  const badge = `${MARKS[index] ?? index + 1} ${APP_LABELS[app.toLowerCase()] ?? (/[가-힣]/.test(spoken) ? spoken : app)}`;
   // 세션 이름이 커서 아래 배지 글자로 뜬다
   const session = badge;
   const id = index + 1;
@@ -171,6 +177,11 @@ async function runTask(task: Task, index: number, ctx: ToolContext, fresh: boole
       return undefined;
     };
     let win = pickWindow(launched.windows) ?? (await findWindow(4));
+    if (!win && app !== "TextEdit") {
+      // 창 없이 떠 있는 앱은 앞으로 불러 창을 만든다
+      await spawn(["open", "-a", app]);
+      win = await findWindow(6);
+    }
     if (!win) {
       // 백그라운드로 띄우면 창 없이 뜨는 문서 앱이 있다. 빈 임시 문서를 열어 창을 만든다.
       const dir = join(tmpdir(), "voice-os");
@@ -251,6 +262,11 @@ async function runTask(task: Task, index: number, ctx: ToolContext, fresh: boole
             report(`키 ${combo}`);
             await cua("press_key", { ...target, key, ...(modifiers.length ? { modifiers } : {}) }, badge, `키 ${combo}`);
             history.push(`${steps}단계: 키 ${combo}`);
+          } else if (act.action === "menu") {
+            const path = Array.isArray(act.path) ? act.path.map(String) : [];
+            report(`메뉴 ${path.join(" > ")}`);
+            await cua("invoke_menu", { ...target, path }, badge, `메뉴 ${path.join(" > ")}`);
+            history.push(`${steps}단계: 메뉴 ${path.join(" > ")}`);
           } else {
             history.push(`${steps}단계: 모르는 행동 ${String(act.action)}`);
           }

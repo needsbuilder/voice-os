@@ -78,6 +78,9 @@ export function summarizeOutput(output: string): string {
     if (o.opened) return `${o.opened} 열림`;
     if (o.revealed) return "Finder에 표시";
     if (o.launched) return `${o.launched} 실행됨`;
+    if (o.quit) return `${o.quit} 종료됨`;
+    if (o.hidden) return `${o.hidden} 숨김`;
+    if (o.running) return `켜져 있는 앱 ${o.running.length}개`;
     if (o.drafted) return `초안 작성 · 받는 사람 ${o.drafted.to ?? ""} · 첨부 ${o.drafted.attachment ?? ""}`;
     if (o.done) return `${o.done} 완료`;
     if (o.note) return String(o.note);

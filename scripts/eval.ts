@@ -44,7 +44,7 @@ const SESSIONS: Case[][] = [
     { say: "통신사 십일월 청구서 메일 찾아 줘.", tools: ["find_files"], expect: /텔레콤|청구/ },
   ],
   [
-    { say: "계산기 열어 줘.", tools: ["open_app"], expect: /Calculator|계산기/ },
+    { say: "계산기 열어 줘.", tools: ["manage_app"], expect: /Calculator|계산기/ },
     { say: "소리 좀 줄여 줘.", tools: ["mac_control"], expect: /volume_down/ },
     { say: "박팀장이 카톡에서 검수 기한은 며칠이라고 했지?", tools: [], expect: /10일|열흘|십 ?일/ },
     { say: "한빛커머스 견적서 초안 열어 줘.", tools: ["open_file"], expect: /초안/ },
