@@ -67,12 +67,10 @@ struct NotchView: View {
 
                 // 항상 왼쪽 귀에 마스코트(+듣는 중 파형), 오른쪽 귀에 상태별 고유 애니메이션 + 라벨
                 HStack(spacing: 0) {
-                    // 왼쪽 귀
+                    // 왼쪽 귀: 상태별 미니 아이콘 + 마스코트
                     HStack(spacing: 5) {
                         Spacer(minLength: 0)
-                        if model.phase == .hearing {
-                            MiniWaveform(level: model.level, time: t, color: statusColor)
-                        }
+                        LeftStateBadge(phase: model.phase, level: model.level, time: t, color: statusColor)
                         ZStack(alignment: .topTrailing) {
                             Mascot(phase: model.phase, level: model.level, mood: active ? .auto : pose.mood)
                                 .frame(width: mascotSize, height: mascotSize)
@@ -233,23 +231,54 @@ private struct StatusIndicator: View {
     }
 }
 
-/// 듣는 중일 때 왼쪽 귀에 뜨는 작은 3칸 실시간 파형
-private struct MiniWaveform: View {
+/// 왼쪽 귀 마스코트 옆 상태별 미니 아이콘 (듣는 중: 파형, 생각 중: 반짝이는 전구, 작업 중: 도는 톱니, 답하는 중: 말풍선)
+private struct LeftStateBadge: View {
+    let phase: Phase
     let level: CGFloat
     let time: Double
     let color: Color
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(0..<3, id: \.self) { i in
-                let wave = abs(sin(time * 9 + Double(i) * 1.15))
-                let boost = min(1.0, Double(level) * 5.0)
-                let h = 4 + (8 * max(0.25, boost) * wave)
-                Capsule()
-                    .fill(color)
-                    .frame(width: 2.5, height: CGFloat(h))
+        switch phase {
+        case .hearing:
+            HStack(spacing: 2) {
+                ForEach(0..<3, id: \.self) { i in
+                    let wave = abs(sin(time * 9 + Double(i) * 1.15))
+                    let boost = min(1.0, Double(level) * 5.0)
+                    let h = 4 + (8 * max(0.25, boost) * wave)
+                    Capsule()
+                        .fill(color)
+                        .frame(width: 2.5, height: CGFloat(h))
+                }
             }
+            .frame(width: 14, height: 14)
+
+        case .thinking:
+            let glow = 0.65 + 0.35 * sin(time * 5.0)
+            Image(systemName: "lightbulb.fill")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(color)
+                .shadow(color: color.opacity(glow), radius: 4)
+                .scaleEffect(0.95 + 0.1 * glow)
+                .frame(width: 14, height: 14)
+
+        case .working:
+            Image(systemName: "gearshape.fill")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(color)
+                .rotationEffect(.degrees((time * 160).truncatingRemainder(dividingBy: 360)))
+                .frame(width: 14, height: 14)
+
+        case .speaking:
+            let pulse = 0.9 + 0.14 * abs(sin(time * 7.5))
+            Image(systemName: "bubble.left.fill")
+                .font(.system(size: 10.5, weight: .bold))
+                .foregroundStyle(color)
+                .scaleEffect(pulse)
+                .frame(width: 14, height: 14)
+
+        default:
+            EmptyView()
         }
-        .frame(width: 14, height: 14)
     }
 }
