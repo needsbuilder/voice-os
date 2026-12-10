@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.DS_Store
+.autorag/
+*.log
+tmp/
+recordings/
+.claude/

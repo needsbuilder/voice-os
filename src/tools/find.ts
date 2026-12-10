@@ -1,0 +1,91 @@
+import { readdirSync, statSync } from "node:fs";
+import { basename, dirname, extname, join } from "node:path";
+import { retrieve, type FileHit } from "../autorag";
+import type { ToolSpec } from "./types";
+
+// 견적서_한빛커머스_최종_v3(수정) (1).pdf -> 견적서_한빛커머스
+function familyKey(name: string): string {
+  return basename(name, extname(name))
+    .replace(/\s*\(\d+\)\s*$/g, "")
+    .replace(/\(수정\)|\(최종\)/g, "")
+    .replace(/[_\-\s]*(초안|최종본|최종|수정본|사본|표준안|final|draft|copy)/gi, "")
+    .replace(/[_\-\s]*v\d+(\.\d+)?/gi, "")
+    .replace(/[_\-\s]+$/g, "")
+    .trim();
+}
+
+function pad(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function formatDate(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// 찾은 파일과 같은 폴더에 있는 같은 문서의 다른 버전을 모은다
+function versionsOf(hit: FileHit): { name: string; path: string; modified: string }[] {
+  const dir = dirname(hit.path);
+  const key = familyKey(hit.name);
+  const ext = extname(hit.name);
+  try {
+    return readdirSync(dir)
+      .filter((name) => extname(name) === ext && familyKey(name) === key)
+      .map((name) => {
+        const path = join(dir, name);
+        return { name, path, mtime: statSync(path).mtimeMs };
+      })
+      .sort((a, b) => b.mtime - a.mtime)
+      .map(({ name, path, mtime }) => ({ name, path, modified: formatDate(mtime) }));
+  } catch {
+    return [];
+  }
+}
+
+export const findFiles: ToolSpec = {
+  name: "find_files",
+  description:
+    "사용자 PC의 파일, 카카오톡 대화, 메일을 AutoRAG로 찾는다. 파일 이름이 아니라 내용과 맥락으로 찾는다. 파일, 문서, 대화, 메일, 금액, 조건을 묻는 모든 질문에서 먼저 호출한다.",
+  parameters: {
+    type: "object",
+    properties: {
+      query: {
+        type: "string",
+        description: "찾을 내용을 한국어 자연어로. 사용자가 말한 맥락(누가, 언제, 무엇을)을 그대로 담는다.",
+      },
+    },
+    required: ["query"],
+  },
+  async run(args, ctx) {
+    const query = String(args.query ?? "").trim();
+    if (!query) return { error: "query가 비어 있습니다" };
+    const hits = await retrieve(query, 8);
+    ctx.lastHits = hits;
+
+    const top = hits.slice(0, 5).map((hit, index) => ({
+      number: index + 1,
+      name: hit.name,
+      origin: hit.origin,
+      modified: hit.modified,
+      path: hit.path,
+      snippet: hit.snippet,
+    }));
+
+    // 가장 위에 뜬 문서 파일에 버전이 여럿이면 되물어야 한다
+    const firstDoc = hits.find((hit) => /\.(pdf|hwpx?|docx?|xlsx?|pptx?)$/i.test(hit.name));
+    const versions = firstDoc ? versionsOf(firstDoc) : [];
+    const hasVersions = versions.length > 1;
+
+    ctx.emit({ type: "results", query, hits: top, versions: hasVersions ? versions : [] });
+
+    return {
+      results: top,
+      versions: hasVersions
+        ? {
+            note: `'${familyKey(firstDoc!.name)}' 문서의 버전이 ${versions.length}개 있다. 어느 것을 원하는지 사용자에게 되물어라. 가장 최근 수정본을 먼저 제안한다.`,
+            files: versions,
+          }
+        : undefined,
+    };
+  },
+};

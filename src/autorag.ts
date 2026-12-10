@@ -1,0 +1,107 @@
+// 파일 시스템 계층: 찾기는 전부 AutoRAG를 거친다.
+import { statSync } from "node:fs";
+import { basename, relative } from "node:path";
+import { config } from "./config";
+import { timed } from "./calllog";
+
+interface RawHit {
+  number: number;
+  source: string;
+  method: string;
+  score: number;
+  content: string;
+  metadata?: { sourceMtimeMs?: number; lineNumber?: number };
+}
+
+export interface FileHit {
+  path: string;
+  name: string;
+  // 출처: demo-data 아래 첫 폴더 이름(문서, 카톡, 메일, 영수증)
+  origin: string;
+  score: number;
+  modified: string;
+  snippet: string;
+}
+
+async function runAutorag(args: string[]): Promise<string> {
+  const proc = Bun.spawn(["autorag", ...args, "--config", config.autoragConfig], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [out, err, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  if (code !== 0 && !out.trim()) throw new Error(err.trim().slice(0, 300) || `autorag exit ${code}`);
+  return out;
+}
+
+function originOf(path: string): string {
+  const rel = relative(config.corpusDir, path);
+  return rel.includes("/") ? rel.split("/")[0]! : "문서";
+}
+
+function formatDate(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function cleanSnippet(content: string): string {
+  // 첫 줄은 AutoRAG 내부 경로라 떼어 낸다
+  const body = content.split("\n").slice(1).join(" ").replace(/\s+/g, " ").trim();
+  return body.slice(0, 260);
+}
+
+export async function retrieve(query: string, topK = 8): Promise<FileHit[]> {
+  const out = await timed(
+    "autorag",
+    "autorag lite retrieve",
+    `"${query}" --top-k ${topK}`,
+    () => runAutorag(["lite", "retrieve", query, "--top-k", String(topK), "--json"]),
+    (text) => {
+      try {
+        const hits = (JSON.parse(text).results ?? []) as RawHit[];
+        const names = [...new Set(hits.map((h) => basename(h.source)))];
+        return `${names.length}개 파일: ${names.slice(0, 4).join(", ")}`;
+      } catch {
+        return "결과 해석 실패";
+      }
+    },
+  );
+  const parsed = JSON.parse(out) as { results?: RawHit[] };
+  const byPath = new Map<string, FileHit>();
+  for (const hit of parsed.results ?? []) {
+    if (byPath.has(hit.source)) continue;
+    let mtime = hit.metadata?.sourceMtimeMs;
+    try {
+      mtime = statSync(hit.source).mtimeMs;
+    } catch {
+      // 색인 뒤 지워진 파일은 색인 시각을 쓴다
+    }
+    byPath.set(hit.source, {
+      path: hit.source,
+      name: basename(hit.source),
+      origin: originOf(hit.source),
+      score: Math.round(hit.score * 100) / 100,
+      modified: mtime ? formatDate(mtime) : "",
+      snippet: cleanSnippet(hit.content),
+    });
+  }
+  return [...byPath.values()];
+}
+
+export async function refreshIndex(): Promise<string> {
+  return timed(
+    "autorag",
+    "autorag lite refresh",
+    "증분 인덱싱",
+    async () => {
+      const out = await runAutorag(["lite", "refresh"]);
+      const counts = out.match(/counts:.*$/m)?.[0] ?? out.trim().split("\n")[0] ?? "";
+      return counts.trim();
+    },
+    (text) => text,
+  );
+}

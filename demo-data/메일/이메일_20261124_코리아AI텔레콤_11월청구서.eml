@@ -1,0 +1,14 @@
+From: 코리아AI텔레콤 <billing@korea-aitel.example>
+To: haneul@sky-studio.example
+Date: Tue, 24 Nov 2026 15:00:12 +0900
+Subject: [코리아AI텔레콤] 11월 청구서 - ₩99,148 결제 완료
+Content-Type: text/plain; charset=UTF-8
+
+[코리아AI텔레콤] 11월 청구서 결제 완료 안내
+- 청구 기간: 2026.10.24 ~ 2026.11.23
+- 결제 일시: 2026.11.24 15:00 (KST)
+- 결제 수단: 토스뱅크 체크카드 자동결제
+- 기본 구독료 (Individual 음성 API 플랜): ₩99,000
+- 부가 사용료 (실제 발신/수신 통화 1건): ₩148
+- 합계 결제 금액: ₩99,148 (VAT 포함)
+- 플랜 관리 및 해지: https://platform.korea-aitel.example/billing
