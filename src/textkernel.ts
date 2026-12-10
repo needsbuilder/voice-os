@@ -73,6 +73,7 @@ export function summarizeOutput(output: string): string {
       const versions = o.versions?.files?.length;
       return `${o.results.length}개 찾음${versions ? ` · 같은 문서의 버전 ${versions}개` : ""}`;
     }
+    if (o.noted) return `${o.where}에 "${o.noted}" 적음`;
     if (o.started) return `${o.started} 시작 · ${o.project}`;
     if (o.saved) return `${o.saved} 저장 · ${o.filled}개 항목 작성 · 찾아 쓴 기록 ${(o.sources ?? []).length}개`;
     if (o.needs_confirmation) return `버전 ${o.versions?.length ?? ""}개 · 되묻는 중`;

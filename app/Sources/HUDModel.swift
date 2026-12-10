@@ -21,6 +21,7 @@ final class HUDModel: ObservableObject {
         "draft_mail": "메일 작성",
         "fill_form": "작성 중",
         "code_agent": "실행 중",
+        "write_note": "적는 중",
         "manage_app": "실행 중",
         "running_apps": "찾는 중",
         "mac_control": "설정 중",
