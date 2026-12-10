@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { timed } from "../calllog";
-import { familyKey, versionsOf, type Version } from "./find";
+import { askSentence, familyKey, versionsOf, type Version } from "./find";
 import type { ToolContext, ToolSpec } from "./types";
 
 async function sh(cmd: string[]): Promise<string> {
@@ -82,7 +82,8 @@ export const openFile: ToolSpec = {
         ctx.emit({ type: "versions", versions });
         return {
           needs_confirmation: true,
-          note: `'${key}' 문서의 버전이 ${versions.length}개 있어 아직 열지 않았다. 가장 최근 수정본을 날짜와 함께 제안하며 어느 것을 열지 되물어라. identical_copies는 내용이 같은 사본이라 버전으로 세지 않는다.`,
+          note: `'${key}' 문서의 버전이 ${versions.length}개 있어 아직 열지 않았다. 다른 말 없이 ask의 문장을 그대로 말해 되물어라. 열었다거나 열겠다고 말하지 않는다.`,
+          ask: askSentence(versions),
           versions,
         };
       }

@@ -64,6 +64,17 @@ export function versionsOf(filePath: string): Version[] {
   }
 }
 
+const COUNT = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉"];
+
+// 버전이 여럿일 때 되물을 문장. 모델이 말을 지어내지 않고 이 문장을 그대로 말하게 한다.
+export function askSentence(versions: Version[]): string {
+  const newest = versions[0]!;
+  const [, month, day] = newest.modified.match(/^\d+-(\d+)-(\d+)/) ?? [];
+  const count = COUNT[versions.length] ?? String(versions.length);
+  const kind = /수정/.test(newest.name) ? "수정본" : "버전";
+  return `버전이 ${count} 개 있는데, 가장 최근인 ${Number(month)}월 ${Number(day)}일 ${kind}으로 열까요?`;
+}
+
 export const findFiles: ToolSpec = {
   name: "find_files",
   description:
@@ -105,7 +116,8 @@ export const findFiles: ToolSpec = {
       results: top,
       versions: hasVersions
         ? {
-            note: `'${familyKey(firstDoc!.name)}' 문서의 버전이 ${versions.length}개 있다. 사용자가 버전을 특정하지 않았다면 어느 것을 원하는지 되물어라. 가장 최근 수정본을 날짜와 함께 먼저 제안한다. identical_copies는 내용이 완전히 같은 사본이라 버전으로 세지 않는다.`,
+            note: `'${familyKey(firstDoc!.name)}' 문서의 버전이 ${versions.length}개 있다. 사용자가 이 문서를 열어 달라고 했고 버전을 특정하지 않았다면, 다른 말 없이 ask의 문장을 그대로 말해 되물어라. identical_copies는 내용이 완전히 같은 사본이라 버전으로 세지 않는다.`,
+            ask: askSentence(versions),
             files: versions,
           }
         : undefined,
