@@ -12,6 +12,11 @@ export interface CallEntry {
   ms?: number;
   ok: boolean;
   result?: string;
+  // 터미널 줄처럼 보여 줄 세부 결과(예: 검색 결과의 점수, 출처, 파일 이름)
+  rows?: string[][];
+  // 화면에 명령줄 그대로 보여 줄 때
+  command?: string;
+  tokens?: number;
 }
 
 type Listener = (entry: CallEntry) => void;

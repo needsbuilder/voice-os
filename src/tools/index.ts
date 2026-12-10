@@ -2,11 +2,12 @@
 import { recordCall } from "../calllog";
 import { findFiles } from "./find";
 import { macControl, openApp } from "./mac";
+import { draftMail } from "./mail";
 import { openFile, revealInFinder } from "./open";
 import { readFile } from "./read";
 import type { ToolContext, ToolSpec } from "./types";
 
-export const tools: ToolSpec[] = [findFiles, openFile, revealInFinder, readFile, openApp, macControl];
+export const tools: ToolSpec[] = [findFiles, openFile, revealInFinder, readFile, draftMail, openApp, macControl];
 
 export function toolDefinitions() {
   return tools.map((tool) => ({

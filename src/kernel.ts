@@ -17,6 +17,28 @@ export const INSTRUCTIONS = `너는 Voice OS다. 사용자의 맥에서 도는 �
 
 type Send = (event: Record<string, unknown>) => void;
 
+// 도구 결과를 화면 한 줄로 줄인다
+function summarize(output: string): string {
+  try {
+    const o = JSON.parse(output);
+    if (o.error) return `실패: ${o.error}`;
+    if (o.results) {
+      const versions = o.versions?.files?.length;
+      return `${o.results.length}개 찾음${versions ? ` · 같은 문서의 버전 ${versions}개` : ""}`;
+    }
+    if (o.answer) return String(o.answer);
+    if (o.opened) return `${o.opened} 열림`;
+    if (o.revealed) return `Finder에 표시`;
+    if (o.launched) return `${o.launched} 실행됨`;
+    if (o.drafted) return `초안 작성 · 받는 사람 ${o.drafted.to ?? ""} · 첨부 ${o.drafted.attachment ?? ""}`;
+    if (o.done) return `${o.done} 완료`;
+    if (o.note) return String(o.note);
+    return "완료";
+  } catch {
+    return "완료";
+  }
+}
+
 interface PendingCall {
   call_id: string;
   name: string;
@@ -219,8 +241,8 @@ export class Kernel {
       label: config.realtimeModel,
       detail: calls.length ? `도구 선택: ${calls.map((c) => c.name).join(", ")}` : "음성 응답",
       ok: event.response?.status !== "failed",
+      tokens: usage?.total_tokens,
       result: [
-        usage?.total_tokens ? `${usage.total_tokens} tokens` : "",
         calls.length ? calls.map((c) => c.arguments).join(" ").slice(0, 90) : this.assistantText.slice(0, 70),
       ]
         .filter(Boolean)
@@ -237,7 +259,7 @@ export class Kernel {
     for (const call of calls) {
       this.toClient({ type: "tool", name: call.name, args: call.arguments, status: "running" });
       const output = await runTool(call.name, call.arguments, this.ctx);
-      this.toClient({ type: "tool", name: call.name, args: call.arguments, status: "done", output: output.slice(0, 400) });
+      this.toClient({ type: "tool", name: call.name, args: call.arguments, status: "done", summary: summarize(output) });
       this.send({
         type: "conversation.item.create",
         item: { type: "function_call_output", call_id: call.call_id, output },

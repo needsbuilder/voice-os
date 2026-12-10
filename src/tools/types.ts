@@ -14,7 +14,7 @@ export interface ToolSpec {
   description: string;
   parameters: {
     type: "object";
-    properties: Record<string, { type: string; description: string; enum?: string[] }>;
+    properties: Record<string, any>;
     required?: string[];
   };
   run: (args: Record<string, any>, ctx: ToolContext) => Promise<unknown>;

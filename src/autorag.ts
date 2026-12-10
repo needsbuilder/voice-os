@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { ROOT } from "./config";
 import { config } from "./config";
-import { timed } from "./calllog";
+import { recordCall, timed } from "./calllog";
 
 interface RawHit {
   number: number;
@@ -56,21 +56,23 @@ function cleanSnippet(content: string): string {
 }
 
 export async function retrieve(query: string, topK = 8): Promise<FileHit[]> {
-  const out = await timed(
-    "autorag",
-    "autorag lite retrieve",
-    `"${query}" --top-k ${topK}`,
-    () => runAutorag(["lite", "retrieve", query, "--top-k", String(topK), "--json"]),
-    (text) => {
-      try {
-        const hits = (JSON.parse(text).results ?? []) as RawHit[];
-        const names = [...new Set(hits.map((h) => basename(h.source)))];
-        return `${names.length}개 파일: ${names.slice(0, 4).join(", ")}`;
-      } catch {
-        return "결과 해석 실패";
-      }
-    },
-  );
+  const started = performance.now();
+  const command = `autorag lite retrieve "${query}" --top-k ${topK} --json`;
+  let out: string;
+  try {
+    out = await runAutorag(["lite", "retrieve", query, "--top-k", String(topK), "--json"]);
+  } catch (error) {
+    recordCall({
+      kind: "autorag",
+      label: "autorag lite retrieve",
+      detail: `"${query}" --top-k ${topK}`,
+      command,
+      ms: Math.round(performance.now() - started),
+      ok: false,
+      result: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
   const parsed = JSON.parse(out) as { results?: RawHit[] };
   const byPath = new Map<string, FileHit>();
   for (const hit of parsed.results ?? []) {
@@ -90,14 +92,25 @@ export async function retrieve(query: string, topK = 8): Promise<FileHit[]> {
       snippet: cleanSnippet(hit.content),
     });
   }
-  return [...byPath.values()];
+  const hits = [...byPath.values()];
+  recordCall({
+    kind: "autorag",
+    label: "autorag lite retrieve",
+    detail: `"${query}" --top-k ${topK}`,
+    command,
+    ms: Math.round(performance.now() - started),
+    ok: true,
+    result: `${hits.length}개 파일`,
+    rows: hits.slice(0, 6).map((hit) => [hit.score.toFixed(2), hit.origin, hit.name]),
+  });
+  return hits;
 }
 
 export async function refreshIndex(): Promise<string> {
   return timed(
     "autorag",
     "autorag lite refresh",
-    "증분 인덱싱",
+    "증분 인덱싱 (바뀐 파일만 다시 색인)",
     async () => {
       const out = await runAutorag(["lite", "refresh"]);
       const counts = out.match(/counts:.*$/m)?.[0] ?? out.trim().split("\n")[0] ?? "";

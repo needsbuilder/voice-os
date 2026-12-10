@@ -7,67 +7,99 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <header class="layers" id="layers">
-      <div class="brand">Voice OS</div>
-      <div class="layer" data-layer="shell">
-        <span class="layer-role">셸</span>
-        <span class="layer-name">음성 대화</span>
-      </div>
-      <div class="layer" data-layer="kernel">
-        <span class="layer-role">커널</span>
-        <span class="layer-name" id="kernel-model">Qwen 실시간 모델</span>
-      </div>
-      <div class="layer" data-layer="fs">
-        <span class="layer-role">파일 시스템</span>
-        <span class="layer-name">AutoRAG</span>
-      </div>
-      <div class="layer" data-layer="driver">
-        <span class="layer-role">드라이버</span>
-        <span class="layer-name">맥 조작</span>
-      </div>
-    </header>
-
-    <main>
-      <section class="talk">
-        <div class="status">
-          <button id="mic" class="mic" aria-label="마이크">
-            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="9" y="3" width="6" height="11" rx="3" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    <div class="page">
+      <!-- 온보딩 -->
+      <aside class="pitch" id="pitch">
+        <div class="pitch-inner">
+          <div class="app-icon" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="64" height="64">
+              <g fill="#fff">
+                <rect x="13" y="26" width="5" height="12" rx="2.5" />
+                <rect x="21.5" y="19" width="5" height="26" rx="2.5" />
+                <rect x="30" y="13" width="5" height="38" rx="2.5" />
+                <rect x="38.5" y="21" width="5" height="22" rx="2.5" />
+                <rect x="47" y="27" width="5" height="10" rx="2.5" />
+              </g>
             </svg>
-          </button>
-          <div class="status-text">
-            <div id="state" class="state">마이크를 눌러 시작</div>
-            <canvas id="meter" width="360" height="36"></canvas>
           </div>
-          <div class="metrics" id="metrics"></div>
+          <h1>Meet Voice OS. <span>말로 부리는 컴퓨터.</span></h1>
+          <ul class="checks">
+            <li id="check-kernel"><i></i><b>커널</b><span>Qwen 실시간 모델 연결 중</span></li>
+            <li id="check-fs"><i></i><b>파일 시스템</b><span>AutoRAG 색인 확인 중</span></li>
+            <li id="check-shell"><i></i><b>셸</b><span>마이크 대기</span></li>
+          </ul>
+          <div class="cta">
+            <button id="start-voice" class="button primary">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+              말로 시작
+            </button>
+            <button id="start-text" class="button secondary">글자로 시작</button>
+          </div>
         </div>
-
-        <div class="said">
-          <div class="who">들은 말</div>
-          <div id="user" class="line user"></div>
-        </div>
-        <div class="said">
-          <div class="who">Voice OS</div>
-          <div id="assistant" class="line assistant"></div>
-        </div>
-
-        <div id="results" class="results"></div>
-
-        <form id="text-form" class="text-form">
-          <input id="text" type="text" placeholder="글자로 시키기 (예비 입력)" autocomplete="off" />
-          <button type="submit">보내기</button>
-        </form>
-      </section>
-
-      <aside class="calls">
-        <div class="calls-head">
-          <span>호출 기록</span>
-          <span class="calls-count" id="counts"></span>
-        </div>
-        <div id="calls" class="calls-list"></div>
       </aside>
-    </main>
+
+      <section class="stage">
+        <div class="grain" aria-hidden="true"></div>
+        <div class="window" id="window">
+          <header class="titlebar">
+            <div class="lights"><i></i><i></i><i></i></div>
+            <div class="workspace">
+              <span class="ws-icon"></span>
+              <div><b>voice-os</b><small>내 Mac</small></div>
+            </div>
+            <nav class="tabs" id="tabs">
+              <div class="tab active" data-layer="shell"><span class="tab-icon shell">✳</span><span class="tab-role">셸</span><span class="tab-name">음성 대화</span></div>
+              <div class="tab" data-layer="kernel"><span class="tab-icon kernel">Q</span><span class="tab-role">커널</span><span class="tab-name" id="kernel-model">Qwen 실시간</span></div>
+              <div class="tab" data-layer="fs"><span class="tab-icon fs">A</span><span class="tab-role">파일 시스템</span><span class="tab-name">AutoRAG</span></div>
+              <div class="tab" data-layer="driver"><span class="tab-icon driver">⌘</span><span class="tab-role">드라이버</span><span class="tab-name">macOS</span></div>
+            </nav>
+            <div class="tools">
+              <button id="screen" title="화면 보여 주기" aria-label="화면 보여 주기">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="2.8" /></svg>
+              </button>
+              <button id="mic" title="마이크" aria-label="마이크">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+              </button>
+            </div>
+          </header>
+
+          <div class="panes">
+            <section class="pane shell">
+              <header class="pane-head">
+                <span class="glyph">✳</span><b>Voice OS</b><span class="path">~/대화</span>
+                <span class="spacer"></span>
+                <span class="metric" id="latency"></span>
+                <canvas id="meter" width="168" height="28"></canvas>
+              </header>
+              <div class="scroll mono" id="log"></div>
+              <div class="status mono" id="status"></div>
+              <form class="prompt mono" id="form">
+                <span>&gt;</span>
+                <input id="text" type="text" autocomplete="off" spellcheck="false" />
+              </form>
+              <div class="hint mono" id="hint"></div>
+            </section>
+
+            <div class="side">
+              <section class="pane">
+                <header class="pane-head">
+                  <span class="glyph">⚡</span><b>AutoRAG</b><span class="path">~/demo-data</span>
+                  <span class="spacer"></span><span class="metric" id="autorag-count"></span>
+                </header>
+                <div class="scroll mono" id="autorag"></div>
+              </section>
+              <section class="pane">
+                <header class="pane-head">
+                  <span class="glyph">▲</span><b>Qwen</b><span class="path">~/model-studio</span>
+                  <span class="spacer"></span><span class="metric" id="qwen-count"></span>
+                </header>
+                <div class="scroll mono" id="qwen"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
 
     <script type="module" src="/app.js"></script>
   </body>

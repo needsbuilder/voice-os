@@ -1,4 +1,5 @@
 // Voice OS 서버: 브라우저(셸)와 Qwen 실시간 모델(커널) 사이를 잇는다.
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { ServerWebSocket } from "bun";
 import { config, ROOT } from "./config";
@@ -40,6 +41,9 @@ const server = Bun.serve({
         textModel: config.textModel,
         asrModel: config.asrModel,
         corpus: "demo-data",
+        files: readdirSync(config.corpusDir, { recursive: true, withFileTypes: true }).filter(
+          (entry) => entry.isFile() && !entry.name.startsWith("."),
+        ).length,
       });
     }
     const path = url.pathname === "/" ? "/index.html" : url.pathname;
