@@ -139,7 +139,8 @@ export class Kernel {
         instructions: INSTRUCTIONS,
         // 눌러서 말하기에서는 서버가 말의 끝을 재지 않고, 키를 뗄 때 우리가 끊어 준다
         turn_detection: this.pushToTalk ? null : { type: "semantic_vad" },
-        input_audio_transcription: { model: config.asrModel },
+        // 받아쓰기는 한국어로 고정한다. 짧은 말("응, 그걸로")이 다른 언어로 받아써지는 것을 막는다.
+        input_audio_transcription: { model: config.asrModel, language: "ko" },
         audio: {
           input: { format: { type: "pcm", sample_rate: 16000 } },
           output: { voice: config.voice, format: { type: "pcm", sample_rate: 24000 } },
