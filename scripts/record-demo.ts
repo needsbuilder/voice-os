@@ -33,9 +33,18 @@ async function cleanupBeforeDemo() {
   rmSync(proj, { recursive: true, force: true });
   mkdirSync(proj, { recursive: true });
 
-  // 3. 열린 데모 앱 창 정리 + 다른 앱 모두 숨기기 (깨끗한 바탕화면)
+  // 3. 열린 데모 앱 창 정리 + 다른 앱 모두 숨기기 (Terminal을 새로 깨우지 않음)
   await runCmd(["osascript", "-e", 'tell application "Finder" to close every window']);
-  await runCmd(["osascript", "-e", 'tell application "Terminal" to close every window saving no']).catch(() => {});
+  await runCmd([
+    "osascript",
+    "-e",
+    'if application "Terminal" is running then tell application "Terminal" to close every window saving no',
+  ]).catch(() => {});
+  await runCmd([
+    "osascript",
+    "-e",
+    'if application "Mail" is running then tell application "Mail" to close every outgoing message saving no',
+  ]).catch(() => {});
   await runCmd([
     "osascript",
     "-e",

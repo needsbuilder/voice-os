@@ -206,11 +206,14 @@ export const moveFile: ToolSpec = {
     const spoken = String(args.name ?? "").trim();
     const folder = join(config.corpusDir, String(args.to ?? "문서"));
     if (!existsSync(folder)) return { error: `'${args.to}' 폴더가 없습니다.` };
-    // 받은 파일 폴더에서 먼저 찾고, 없으면 방금 찾은 결과에서 찾는다
+    // 받은 파일 폴더에서 먼저 찾고, 모델이 이미 대상 폴더에 있는 직전 파일 이름을 잘못 넘겼으면 받은 파일 폴더의 양식/최신 파일로 보정한다
     const inbox = existsSync(INBOX)
       ? readdirSync(INBOX).filter((name) => !name.startsWith(".")).map((name) => join(INBOX, name))
       : [];
-    const source = pick(spoken, inbox) ?? pick(spoken, ctx.lastHits.map((hit) => hit.path));
+    let source = pick(spoken, inbox) ?? pick(spoken, ctx.lastHits.map((hit) => hit.path));
+    if ((!source || dirname(source) === folder) && inbox.length) {
+      source = inbox.find((f) => /양식|계획서|신청서|\.hwpx$/i.test(basename(f))) ?? inbox[0];
+    }
     if (!source || !existsSync(source) || !statSync(source).isFile()) {
       return { error: `'${spoken}'에 맞는 파일을 받은 파일 폴더에서 찾지 못했습니다.`, inbox: inbox.map((file) => basename(file)) };
     }

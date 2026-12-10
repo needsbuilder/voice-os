@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import { parsedText, retrieve } from "../autorag";
 import { timed } from "../calllog";
@@ -30,12 +30,30 @@ export const fillForm: ToolSpec = {
     required: ["about"],
   },
   async run(args, ctx) {
-    const path = resolveFile(args.path, ctx);
+    let path = resolveFile(args.path, ctx);
+    // 모델이 없는 경로를 넘겼거나 직전 일반 문서를 넘겼으면 문서 폴더의 양식(.hwpx)을 찾는다
+    const findFormFallback = () => {
+      const docDir = join(config.corpusDir, "문서");
+      if (!existsSync(docDir)) return undefined;
+      const found = readdirSync(docDir).find((f) => f.endsWith(".hwpx") && /양식|신청서/.test(f) && !f.includes("작성본"));
+      return found ? join(docDir, found) : undefined;
+    };
+    if (!path || !existsSync(path) || extname(path).toLowerCase() !== ".hwpx") {
+      path = findFormFallback();
+    }
     if (!path || !existsSync(path)) return { error: "양식 파일을 찾지 못했습니다. find_files를 먼저 호출하세요." };
     if (extname(path).toLowerCase() !== ".hwpx") return { error: "한글(HWPX) 양식만 채울 수 있습니다." };
 
-    const blocks = await readHwpx(path);
-    const slots = blocks.map((block, index) => ({ block, index })).filter(({ block }) => fillable(block));
+    let blocks = await readHwpx(path);
+    let slots = blocks.map((block, index) => ({ block, index })).filter(({ block }) => fillable(block));
+    if (!slots.length) {
+      const fb = findFormFallback();
+      if (fb && fb !== path) {
+        path = fb;
+        blocks = await readHwpx(path);
+        slots = blocks.map((block, index) => ({ block, index })).filter(({ block }) => fillable(block));
+      }
+    }
     if (!slots.length) return { error: "이 문서에서 채울 자리를 찾지 못했습니다." };
 
     // 예전 기록 찾기: 사용자가 말한 것과 양식의 항목 이름으로 AutoRAG를 뒤진다
