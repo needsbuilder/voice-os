@@ -154,6 +154,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(item("검사 창 열기", #selector(openInspector)))
         recordItem = item("시연 녹화 시작", #selector(toggleRecording))
         menu.addItem(recordItem)
+        recorder.onNote = { [weak self] note in
+            DispatchQueue.main.async { self?.reportStatus(note) }
+        }
         recorder.onChange = { [weak self] recording, note in
             DispatchQueue.main.async {
                 self?.recordItem.title = recording ? "시연 녹화 끝내기 (\(note))" : "시연 녹화 시작"

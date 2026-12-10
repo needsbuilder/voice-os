@@ -7,6 +7,8 @@ final class Recorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate {
     private(set) var isRecording = false
     private(set) var lastFile: URL?
     var onChange: ((Bool, String) -> Void)?
+    /// 진단용: 어디까지 갔는지
+    var onNote: ((String) -> Void)?
 
     func toggle(into folder: URL) {
         if isRecording { stop() } else { start(into: folder) }
@@ -15,7 +17,9 @@ final class Recorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate {
     private func start(into folder: URL) {
         Task {
             do {
+                self.onNote?("record: asking for screen content")
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                self.onNote?("record: got \(content.displays.count) display(s)")
                 guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first else {
                     throw NSError(domain: "VoiceOS", code: 1, userInfo: [NSLocalizedDescriptionKey: "화면을 찾지 못했습니다"])
                 }
@@ -43,6 +47,7 @@ final class Recorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate {
 
                 let stream = SCStream(filter: filter, configuration: config, delegate: self)
                 try stream.addRecordingOutput(SCRecordingOutput(configuration: output, delegate: self))
+                self.onNote?("record: starting capture")
                 try await stream.startCapture()
                 self.stream = stream
                 self.lastFile = url
