@@ -276,6 +276,7 @@ export class Kernel {
   // 글자 입력 예비 경로: 같은 실시간 세션에 글자로 넣는다
   sendText(text: string): void {
     this.beginTurn();
+    this.userEndAt = 0;
     this.remember("user", text);
     journal({ t: "user", start: Date.now(), end: Date.now(), text, typed: true });
     if (!this.online) {
@@ -332,6 +333,8 @@ export class Kernel {
         this.toClient({ type: "user", text: `${event.text ?? ""}${event.stash ?? ""}`, final: false });
         break;
       case "conversation.item.input_audio_transcription.completed":
+        // 글자로 넣은 차례에는 받아쓸 소리가 없다. 빈 소리에서 나온 헛글자는 버린다.
+        if (!this.userEndAt || !String(event.transcript ?? "").trim()) break;
         recordCall({
           kind: "qwen",
           label: config.asrModel,
