@@ -1,5 +1,6 @@
 // 드라이버 계층: 커널(Qwen)이 고를 수 있는 도구 목록
 import { recordCall } from "../calllog";
+import { useMac } from "./computer";
 import { findFiles } from "./find";
 import { macControl, openApp } from "./mac";
 import { draftMail } from "./mail";
@@ -7,7 +8,7 @@ import { openFile, revealInFinder } from "./open";
 import { readFile } from "./read";
 import type { ToolContext, ToolSpec } from "./types";
 
-export const tools: ToolSpec[] = [findFiles, openFile, revealInFinder, readFile, draftMail, openApp, macControl];
+export const tools: ToolSpec[] = [findFiles, openFile, revealInFinder, readFile, draftMail, openApp, macControl, useMac];
 
 export function toolDefinitions() {
   return tools.map((tool) => ({
