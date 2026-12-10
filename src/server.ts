@@ -14,12 +14,15 @@ const PUBLIC = join(ROOT, "public");
 const sockets = new Set<ServerWebSocket<unknown>>();
 // 소리를 받아 틀 수 있는 손님(맥 앱, 마이크를 켠 브라우저)
 const speakers = new Set<ServerWebSocket<unknown>>();
+
+
 // 맥 앱(셸). 붙어 있는 동안에는 이 손님의 마이크 소리만 받는다. 열려 있는 검사 창의 마이크와 섞이면 말이 깨진다.
 const shells = new Set<ServerWebSocket<unknown>>();
 
 function broadcast(event: Record<string, unknown>): void {
   const text = JSON.stringify(event);
-  for (const ws of event.type === "audio" ? speakers : sockets) {
+  // 소리는 맥 앱이 붙어 있으면 맥 앱에만 보낸다. 열려 있는 검사 창까지 같이 틀면 소리가 겹쳐 울린다.
+  for (const ws of event.type === "audio" ? (shells.size ? shells : speakers) : sockets) {
     try {
       ws.send(text);
     } catch {}
