@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
+import { parsedText, retrieve } from "../autorag";
 import { timed } from "../calllog";
 import { resolveFile } from "./open";
 import type { ToolSpec } from "./types";
@@ -130,6 +131,19 @@ async function draftAsEml(d: Draft): Promise<string> {
   return `.eml 초안 열림(${basename(emlPath)})`;
 }
 
+// 받는 사람 주소를 모르면 AutoRAG로 그 사람이 보낸 메일을 찾아 보낸 사람 주소를 쓴다
+async function lookupAddress(name: string, subject: string): Promise<string> {
+  if (!name.trim()) return "";
+  try {
+    const hits = await retrieve(`${name} 메일 ${subject}`.trim(), 6);
+    for (const hit of hits.filter((h) => h.name.endsWith(".eml"))) {
+      const from = (parsedText(hit.path) ?? "").match(/^From:.*?<([^>\s]+@[^>\s]+)>/m)?.[1];
+      if (from) return from;
+    }
+  } catch {}
+  return "";
+}
+
 export const draftMail: ToolSpec = {
   name: "draft_mail",
   description:
@@ -153,7 +167,7 @@ export const draftMail: ToolSpec = {
     const draft: Draft = {
       path,
       toName: String(args.to_name ?? "").trim(),
-      toEmail: String(args.to_email ?? "").trim(),
+      toEmail: String(args.to_email ?? "").trim() || (await lookupAddress(String(args.to_name ?? ""), String(args.subject ?? ""))),
       subject: String(args.subject ?? "").trim() || attachment,
       body: String(args.body ?? "").trim(),
     };
