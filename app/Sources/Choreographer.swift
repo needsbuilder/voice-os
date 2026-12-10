@@ -11,8 +11,8 @@ struct Pose {
     var dozing = false
 }
 
-/// 마스코트가 노치에서 어떻게 노는지 정한다. 쉴 때는 노치 양옆을 오가며 놀고,
-/// 일할 때는 하는 일을 몸으로 보여 준다: 들을 때는 쫑긋, 찾을 때는 노치 뒤로 뛰어다니고, 말할 때는 통통.
+/// 마스코트가 노치 아래에서 어떻게 노는지 정한다. 쉴 때는 좌우를 오가며 놀고,
+/// 일할 때는 하는 일을 몸으로 보여 준다: 들을 때는 쫑긋, 찾을 때는 바쁘게 뛰어다니고, 말할 때는 통통.
 final class Choreographer {
     private var x: CGFloat?
     private var lastTime: Double = 0
@@ -52,11 +52,11 @@ final class Choreographer {
             pose.angle = sin(t * 2.6) * 11
             pose.y = -1
         case .working:
-            // 노치 뒤로 사라졌다 반대편으로 나오며 찾아다닌다
-            let leg = Int(age / 1.35)
+            // 끝에서 끝으로 바쁘게 뛰어다니며 찾는다
+            let leg = Int(age / 0.95)
             let outward = leg % 2 == 0
             target = outward == workFromLeft ? right : left
-            speed = 260
+            speed = 230
             pose.y = -abs(CGFloat(sin(t * 16))) * 2.6
             pose.angle = (target > (x ?? left) ? 1 : -1) * 9
         case .speaking:

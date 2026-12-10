@@ -109,13 +109,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func buildPanel() {
         guard let screen = NSScreen.main else { return }
         // 메뉴 막대 높이만큼만 차지한다. 그 아래 화면은 건드리지 않는다.
-        var notchWidth: CGFloat = 6
+        var notchWidth: CGFloat = 180
         var barHeight: CGFloat = NSStatusBar.system.thickness
         if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             notchWidth = screen.frame.width - left.width - right.width
             barHeight = max(screen.safeAreaInsets.top, barHeight)
         }
-        let size = NSSize(width: notchWidth + NotchView.ear * 2, height: barHeight)
+        let size = NSSize(width: notchWidth, height: barHeight + NotchView.playHeight)
         let frame = NSRect(
             x: screen.frame.midX - size.width / 2,
             y: screen.frame.maxY - size.height,

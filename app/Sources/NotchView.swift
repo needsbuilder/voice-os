@@ -11,44 +11,40 @@ private let aurora = LinearGradient(
     startPoint: .leading, endPoint: .trailing
 )
 
-/// 맥북의 검은 노치에 붙어 사는 표시. 노치와 같은 높이, 같은 검은색으로 양옆에 작은 귀만 내민다.
-/// 그 위에서 마스코트가 논다. 글자는 없다. 지금 무엇을 하는지는 마스코트의 몸짓과 눈이 말한다.
+/// 노치 바로 아래가 마스코트의 놀이터다. 검은 배경도 글자도 그리지 않는다. 노치는 원래 크기 그대로고,
+/// 그 밑에서 22pt짜리 마스코트 하나만 뛰어다닌다. 지금 무엇을 하는지는 몸짓과 눈이 말한다.
 struct NotchView: View {
     @ObservedObject var model: HUDModel
     let notchWidth: CGFloat
     let barHeight: CGFloat
-    static let ear: CGFloat = 30
-
-    private var width: CGFloat { notchWidth + Self.ear * 2 }
+    /// 마스코트가 노는 띠의 높이 (노치 아래)
+    static let playHeight: CGFloat = 30
+    private let size: CGFloat = 22
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             let pose = model.choreographer.pose(
-                phase: model.phase, level: model.level, time: t, width: width, ear: Self.ear)
+                phase: model.phase, level: model.level, time: t, width: notchWidth, ear: size + 4)
+            let ground = barHeight + size / 2 + 2
             ZStack(alignment: .topLeading) {
-                Color.black
+                Color.clear
                 Mascot(phase: model.phase, level: model.level, mood: pose.mood)
-                    .frame(width: 22, height: 22)
+                    .frame(width: size, height: size)
                     .scaleEffect(x: pose.scaleX, y: pose.scaleY, anchor: .bottom)
                     .rotationEffect(.degrees(pose.angle))
-                    .position(x: pose.x, y: barHeight / 2 + 1 + pose.y)
+                    .shadow(color: .black.opacity(0.22), radius: 2, y: 1)
+                    .position(x: pose.x, y: ground + pose.y)
                 if pose.dozing {
                     // 낮잠: 작은 z가 떠오른다
                     let p = (t.truncatingRemainder(dividingBy: 2.2)) / 2.2
                     Text("z")
-                        .font(.system(size: 8, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.85 * (1 - p)))
-                        .position(x: pose.x + 9 + p * 3, y: barHeight / 2 - 4 - p * 7)
+                        .font(.system(size: 9, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Mascot.body.opacity(1 - p))
+                        .position(x: pose.x + 12 + p * 4, y: ground - 8 - p * 6)
                 }
             }
-            .frame(width: width, height: barHeight)
-            .clipShape(
-                UnevenRoundedRectangle(
-                    topLeadingRadius: 0, bottomLeadingRadius: 10,
-                    bottomTrailingRadius: 10, topTrailingRadius: 0, style: .continuous
-                )
-            )
+            .frame(width: notchWidth, height: barHeight + Self.playHeight)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
