@@ -8,6 +8,6 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/Info.plist"
 swiftc -swift-version 5 -O -o "$APP/Contents/MacOS/VoiceOS" Sources/*.swift \
-  -framework AppKit -framework SwiftUI -framework AVFoundation -framework Carbon
+  -framework AppKit -framework SwiftUI -framework AVFoundation -framework Carbon -framework ScreenCaptureKit
 codesign --force --sign "${VOICE_OS_SIGN:--}" "$APP"
 echo "built $APP"

@@ -14,6 +14,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var modeItem: NSMenuItem!
     private var core: Process?
     private var talking = false
+    private let recorder = Recorder()
+    private var recordItem: NSMenuItem!
+
+    /// build/VoiceOS.app 에서 세 단계 위가 저장소다
+    private var root: String {
+        ProcessInfo.processInfo.environment["VOICE_OS_ROOT"]
+            ?? Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().path
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildPanel()
@@ -102,6 +110,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(item("새 대화", #selector(newConversation)))
         menu.addItem(item("검사 창 열기", #selector(openInspector)))
+        recordItem = item("시연 녹화 시작", #selector(toggleRecording))
+        menu.addItem(recordItem)
+        recorder.onChange = { [weak self] recording, note in
+            DispatchQueue.main.async {
+                self?.recordItem.title = recording ? "시연 녹화 끝내기 (\(note))" : "시연 녹화 시작"
+                self?.statusItem.button?.image = NSImage(
+                    systemSymbolName: recording ? "record.circle.fill" : "waveform", accessibilityDescription: "Voice OS")
+                if !recording, !note.isEmpty { NSLog("VoiceOS: 녹화 \(note)") }
+            }
+        }
         menu.addItem(.separator())
         menu.addItem(item("Voice OS 종료", #selector(quit)))
         statusItem.menu = menu
@@ -127,6 +145,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openInspector() {
         NSWorkspace.shared.open(URL(string: "http://127.0.0.1:\(port)/?live")!)
+    }
+
+    @objc private func toggleRecording() {
+        recorder.toggle(into: URL(fileURLWithPath: root).appendingPathComponent("recordings"))
     }
 
     @objc private func quit() {
@@ -177,9 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         request.timeoutInterval = 1
         URLSession.shared.dataTask(with: request) { [weak self] _, response, _ in
             guard let self, (response as? HTTPURLResponse)?.statusCode != 200 else { return }
-            // build/VoiceOS.app 에서 세 단계 위가 저장소다
-            let root = ProcessInfo.processInfo.environment["VOICE_OS_ROOT"]
-                ?? Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().path
+            let root = self.root
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/zsh")
             process.arguments = ["-lc", "cd \"\(root)\" && exec bun src/server.ts"]
