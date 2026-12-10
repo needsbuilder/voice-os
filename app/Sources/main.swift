@@ -1,0 +1,196 @@
+import AppKit
+import AVFoundation
+import SwiftUI
+
+/// Voice OS: 독에 뜨지 않고 뒤에서 도는 음성 계층. 보이는 것은 화면 맨 위 노치뿐이다.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let port = Int(ProcessInfo.processInfo.environment["VOICE_OS_PORT"] ?? "") ?? 4173
+    private let model = HUDModel()
+    private let audio = AudioIO()
+    private let hotkey = Hotkey()
+    private lazy var link = CoreLink(port: port)
+    private var panel: NSPanel!
+    private var statusItem: NSStatusItem!
+    private var modeItem: NSMenuItem!
+    private var core: Process?
+    private var talking = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        buildPanel()
+        buildMenu()
+        startCoreIfNeeded()
+
+        link.onEvent = { [weak self] event in self?.handle(event) }
+        link.onOpen = { [weak self] in
+            guard let self else { return }
+            self.link.send(["type": "hello", "audio": true])
+            self.link.send(["type": "mode", "pushToTalk": self.model.pushToTalk])
+        }
+        link.onClose = { [weak self] in
+            DispatchQueue.main.async { self?.model.phase = .offline }
+        }
+        link.connect()
+
+        audio.onChunk = { [weak self] chunk in
+            guard let self, !self.model.pushToTalk || self.talking else { return }
+            self.link.send(["type": "audio", "data": chunk.base64EncodedString()])
+        }
+        audio.onLevel = { [weak self] level in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.model.level = self.model.level * 0.6 + CGFloat(level) * 0.4
+            }
+        }
+        AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
+            DispatchQueue.main.async {
+                if granted { self?.audio.start() } else { NSLog("VoiceOS: 마이크 권한이 없습니다") }
+            }
+        }
+
+        Hotkey.onDown = { [weak self] in self?.talk(true) }
+        Hotkey.onUp = { [weak self] in self?.talk(false) }
+        if !hotkey.register() { NSLog("VoiceOS: 단축키 ⌃⌥Space를 등록하지 못했습니다") }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        core?.terminate()
+    }
+
+    // MARK: 노치
+
+    private func buildPanel() {
+        guard let screen = NSScreen.main else { return }
+        let size = NSSize(width: 760, height: 330)
+        let frame = NSRect(
+            x: screen.frame.midX - size.width / 2,
+            y: screen.frame.maxY - size.height,
+            width: size.width, height: size.height
+        )
+        panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2)
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        panel.ignoresMouseEvents = true
+        panel.isMovable = false
+
+        // 노치가 있는 화면이면 그 크기에 맞추고, 없으면 메뉴 막대 높이의 작은 섬으로 둔다
+        var notchWidth: CGFloat = 190
+        var notchHeight: CGFloat = max(screen.safeAreaInsets.top, 30)
+        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+            notchWidth = screen.frame.width - left.width - right.width
+        } else {
+            notchHeight = NSStatusBar.system.thickness + 4
+        }
+        let view = NotchView(model: model, notchWidth: notchWidth, notchHeight: notchHeight)
+        panel.contentView = NSHostingView(rootView: view)
+        panel.setFrame(frame, display: true)
+        panel.orderFrontRegardless()
+    }
+
+    // MARK: 메뉴 막대
+
+    private func buildMenu() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Voice OS")
+        let menu = NSMenu()
+        modeItem = NSMenuItem(title: "항상 듣기", action: #selector(toggleMode), keyEquivalent: "")
+        modeItem.target = self
+        menu.addItem(withTitle: "누른 채 말하기  ⌃⌥Space", action: nil, keyEquivalent: "")
+        menu.addItem(modeItem)
+        menu.addItem(.separator())
+        menu.addItem(item("새 대화", #selector(newConversation)))
+        menu.addItem(item("검사 창 열기", #selector(openInspector)))
+        menu.addItem(.separator())
+        menu.addItem(item("Voice OS 종료", #selector(quit)))
+        statusItem.menu = menu
+    }
+
+    private func item(_ title: String, _ action: Selector) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        return item
+    }
+
+    @objc private func toggleMode() {
+        model.pushToTalk.toggle()
+        modeItem.state = model.pushToTalk ? .off : .on
+        link.send(["type": "mode", "pushToTalk": model.pushToTalk])
+    }
+
+    @objc private func newConversation() {
+        link.send(["type": "reset"])
+        model.beginTurn()
+        model.rest(after: 1)
+    }
+
+    @objc private func openInspector() {
+        NSWorkspace.shared.open(URL(string: "http://127.0.0.1:\(port)/?live")!)
+    }
+
+    @objc private func quit() {
+        NSApp.terminate(nil)
+    }
+
+    // MARK: 말하기
+
+    private func talk(_ down: Bool) {
+        guard model.pushToTalk else { return }
+        if down {
+            guard !talking else { return }
+            talking = true
+            audio.flush()
+            link.send(["type": "talk", "down": true])
+        } else {
+            guard talking else { return }
+            // 말끝이 잘리지 않게 조금 더 듣고 끊는다
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                guard let self else { return }
+                self.talking = false
+                self.link.send(["type": "talk", "down": false])
+            }
+        }
+    }
+
+    private func handle(_ event: [String: Any]) {
+        guard let type = event["type"] as? String else { return }
+        switch type {
+        case "audio":
+            if let text = event["data"] as? String, let pcm = Data(base64Encoded: text) { audio.play(pcm) }
+        case "flush":
+            audio.flush()
+        default:
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.model.apply(event)
+                self.modeItem?.state = self.model.pushToTalk ? .off : .on
+            }
+        }
+    }
+
+    // MARK: 코어
+
+    /// 코어가 떠 있지 않으면 저장소의 코어를 직접 띄운다
+    private func startCoreIfNeeded() {
+        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/api/info")!)
+        request.timeoutInterval = 1
+        URLSession.shared.dataTask(with: request) { [weak self] _, response, _ in
+            guard let self, (response as? HTTPURLResponse)?.statusCode != 200 else { return }
+            // build/VoiceOS.app 에서 세 단계 위가 저장소다
+            let root = ProcessInfo.processInfo.environment["VOICE_OS_ROOT"]
+                ?? Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().path
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+            process.arguments = ["-lc", "cd \"\(root)\" && exec bun src/server.ts"]
+            try? process.run()
+            self.core = process
+        }.resume()
+    }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()

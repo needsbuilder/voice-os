@@ -8,23 +8,23 @@ import { scanDuplicates } from "./autorag";
 import { Kernel } from "./kernel";
 import { startWatcher } from "./watcher";
 
-interface Session {
-  kernel: Kernel;
-  offCall: () => void;
-}
-
+// 코어는 대화 하나를 붙들고 뒤에서 돈다. 맥 앱(셸)과 검사 창은 모두 여기에 붙는 손님이다.
 const PUBLIC = join(ROOT, "public");
-const sessions = new WeakMap<ServerWebSocket<unknown>, Session>();
 const sockets = new Set<ServerWebSocket<unknown>>();
+// 소리를 받아 틀 수 있는 손님(맥 앱, 마이크를 켠 브라우저)
+const speakers = new Set<ServerWebSocket<unknown>>();
 
 function broadcast(event: Record<string, unknown>): void {
   const text = JSON.stringify(event);
-  for (const ws of sockets) {
+  for (const ws of event.type === "audio" ? speakers : sockets) {
     try {
       ws.send(text);
     } catch {}
   }
 }
+
+const kernel = new Kernel(broadcast);
+onCall((entry) => broadcast({ type: "call", entry }));
 
 const server = Bun.serve({
   port: config.port,
@@ -34,6 +34,23 @@ const server = Bun.serve({
     if (url.pathname === "/ws") {
       if (srv.upgrade(req)) return undefined as unknown as Response;
       return new Response("upgrade failed", { status: 400 });
+    }
+    // 맥 앱의 단축키와 스크립트가 쓰는 제어 통로
+    if (req.method === "POST" && url.pathname === "/api/talk") {
+      kernel.talk(url.searchParams.get("down") === "1");
+      return Response.json({ ok: true });
+    }
+    if (req.method === "POST" && url.pathname === "/api/mode") {
+      kernel.setPushToTalk(url.searchParams.get("ptt") === "1");
+      return Response.json({ ok: true });
+    }
+    if (req.method === "POST" && url.pathname === "/api/text") {
+      kernel.sendText((await req.text()).trim());
+      return Response.json({ ok: true });
+    }
+    if (req.method === "POST" && url.pathname === "/api/reset") {
+      kernel.reset();
+      return Response.json({ ok: true });
     }
     if (url.pathname === "/api/info") {
       return Response.json({
@@ -62,21 +79,11 @@ const server = Bun.serve({
   },
   websocket: {
     open(ws) {
-      const send = (event: Record<string, unknown>) => {
-        try {
-          ws.send(JSON.stringify(event));
-        } catch {}
-      };
-      const kernel = new Kernel(send);
-      const offCall = onCall((entry) => send({ type: "call", entry }));
-      sessions.set(ws, { kernel, offCall });
       sockets.add(ws);
-      send({ type: "calls", entries: recentCalls() });
-      kernel.connect();
+      ws.send(JSON.stringify({ type: "calls", entries: recentCalls() }));
+      ws.send(JSON.stringify(kernel.snapshot()));
     },
     message(ws, raw) {
-      const session = sessions.get(ws);
-      if (!session) return;
       let msg: any;
       try {
         msg = JSON.parse(String(raw));
@@ -84,36 +91,41 @@ const server = Bun.serve({
         return;
       }
       switch (msg.type) {
+        case "hello":
+          if (msg.audio) speakers.add(ws);
+          break;
         case "audio":
-          session.kernel.appendAudio(msg.data);
+          speakers.add(ws);
+          kernel.appendAudio(msg.data);
           break;
         case "image":
-          session.kernel.appendImage(msg.data);
+          kernel.appendImage(msg.data);
           break;
         case "text":
-          session.kernel.sendText(String(msg.text ?? ""));
+          kernel.sendText(String(msg.text ?? ""));
           break;
         case "interrupt":
-          session.kernel.interrupt();
+          kernel.interrupt();
           break;
         case "mode":
-          session.kernel.setPushToTalk(msg.pushToTalk === true);
+          kernel.setPushToTalk(msg.pushToTalk === true);
           break;
         case "talk":
-          session.kernel.talk(msg.down === true);
+          kernel.talk(msg.down === true);
+          break;
+        case "reset":
+          kernel.reset();
           break;
       }
     },
     close(ws) {
-      const session = sessions.get(ws);
-      session?.offCall();
-      session?.kernel.close();
-      sessions.delete(ws);
       sockets.delete(ws);
+      speakers.delete(ws);
     },
   },
 });
 
+kernel.connect();
 startWatcher(broadcast);
 scanDuplicates().catch(() => []);
 

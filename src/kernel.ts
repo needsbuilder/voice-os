@@ -96,6 +96,7 @@ export class Kernel {
     });
 
     ws.addEventListener("message", (message) => {
+      if (this.ws !== ws) return;
       try {
         this.onEvent(JSON.parse(String(message.data)));
       } catch (error) {
@@ -104,7 +105,7 @@ export class Kernel {
     });
 
     ws.addEventListener("close", (event) => {
-      if (this.closed) return;
+      if (this.closed || this.ws !== ws) return;
       if (this.retries === 0) recordCall({
         kind: "qwen",
         label: config.realtimeModel,
@@ -185,6 +186,7 @@ export class Kernel {
     if (this.pushToTalk === on) return;
     this.pushToTalk = on;
     this.updateSession();
+    this.toClient({ type: "mode", pushToTalk: on });
   }
 
   talk(down: boolean): void {
@@ -209,6 +211,34 @@ export class Kernel {
     this.nudged = false;
     this.turnStartedAt = performance.now();
     this.firstAudioLogged = false;
+  }
+
+  // 새 대화: 기억을 지우고 실시간 세션을 새로 연다
+  reset(): void {
+    this.history = [];
+    this.everConnected = false;
+    this.pending = [];
+    this.ctx.lastHits = [];
+    this.ctx.currentFile = undefined;
+    this.ctx.offered.clear();
+    this.ctx.turn = 0;
+    const old = this.ws;
+    this.ws = undefined;
+    this.closed = true;
+    try {
+      old?.close();
+    } catch {}
+    this.closed = false;
+    this.connect();
+  }
+
+  snapshot(): Record<string, unknown> {
+    return {
+      type: "state",
+      state: this.online ? (this.responding ? "speaking" : "listening") : "offline",
+      model: config.realtimeModel,
+      pushToTalk: this.pushToTalk,
+    };
   }
 
   close(): void {
