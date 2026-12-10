@@ -59,16 +59,6 @@ struct NotchView: View {
                         bottomTrailingRadius: 11, topTrailingRadius: 0, style: .continuous
                     )
                     .fill(Color.black)
-                    .overlay(
-                        UnevenRoundedRectangle(
-                            topLeadingRadius: 0, bottomLeadingRadius: 11,
-                            bottomTrailingRadius: 11, topTrailingRadius: 0, style: .continuous
-                        )
-                        .strokeBorder(
-                            active ? statusColor.opacity(0.45) : Color.clear,
-                            lineWidth: 1
-                        )
-                    )
                     .frame(width: leftEar + notchWidth + rightEar, height: barHeight)
                     Spacer(minLength: 0)
                         .frame(width: slotSide - rightEar)
@@ -162,7 +152,7 @@ struct NotchView: View {
                 .fill(Color(red: 0.07, green: 0.07, blue: 0.08).opacity(0.93))
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(active ? statusColor.opacity(0.32) : Color.white.opacity(0.14), lineWidth: 1)
+                        .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
                 )
                 .shadow(color: .black.opacity(0.38), radius: 18, x: 0, y: 8)
         )
