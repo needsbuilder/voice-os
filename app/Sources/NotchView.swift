@@ -8,10 +8,12 @@ struct NotchView: View {
     let barHeight: CGFloat
     static let ear: CGFloat = 32
     private let mascotSize: CGFloat = 24
+    // 노치 크기를 늘었다 줄었다 하지 않게 항상 같은 폭으로 고정한다
+    private let leftEar: CGFloat = 52
+    private let rightEar: CGFloat = 82
 
     private var active: Bool { model.phase != .idle && !model.activity.isEmpty }
-    private var leftEar: CGFloat { model.phase == .hearing ? 52 : Self.ear }
-    private var rightEar: CGFloat { active ? 92 : Self.ear }
+    private var statusText: String { active ? model.activity : "대기 중" }
 
     private var statusColor: Color {
         switch model.phase {
@@ -19,7 +21,7 @@ struct NotchView: View {
         case .thinking, .working: return Color(red: 0.68, green: 0.58, blue: 1.0)
         case .speaking: return Color(red: 0.38, green: 0.72, blue: 1.0)
         case .offline: return Color(white: 0.55)
-        case .idle: return .clear
+        case .idle: return Color(white: 0.45)
         }
     }
 
@@ -64,63 +66,54 @@ struct NotchView: View {
                 }
                 .frame(width: slotSide * 2 + notchWidth, height: barHeight)
 
-                // 대기 상태일 때: 마스코트가 양쪽 귀를 오가며 논다
-                if !active {
-                    ZStack(alignment: .topLeading) {
-                        Mascot(phase: model.phase, level: model.level, mood: pose.mood)
-                            .frame(width: mascotSize, height: mascotSize)
-                            .scaleEffect(x: pose.scaleX, y: pose.scaleY, anchor: .bottom)
-                            .rotationEffect(.degrees(pose.angle))
-                            .position(x: pose.x, y: ground + pose.y)
-                        if pose.dozing {
-                            let p = (t.truncatingRemainder(dividingBy: 2.2)) / 2.2
-                            Text("z")
-                                .font(.system(size: 8, weight: .heavy, design: .rounded))
-                                .foregroundStyle(.white.opacity(0.9 * (1 - p)))
-                                .position(x: pose.x + 9 + p * 2, y: ground - 7 - p * 5)
+                // 항상 왼쪽 귀에 마스코트(+파형), 오른쪽 귀에 상태 점 + 라벨을 고정 배치한다
+                HStack(spacing: 0) {
+                    // 왼쪽 귀 (노치 왼쪽 벽에 밀착)
+                    HStack(spacing: 5) {
+                        Spacer(minLength: 0)
+                        if model.phase == .hearing {
+                            MiniWaveform(level: model.level, time: t, color: statusColor)
                         }
-                    }
-                    .frame(width: compactWidth, height: barHeight)
-                } else {
-                    // 활성 상태: 왼쪽 귀에 마스코트(+파형), 오른쪽 귀에 상태 점 + 라벨
-                    HStack(spacing: 0) {
-                        // 왼쪽 귀 (노치 왼쪽 벽에 밀착)
-                        HStack(spacing: 5) {
-                            Spacer(minLength: 0)
-                            if model.phase == .hearing {
-                                MiniWaveform(level: model.level, time: t, color: statusColor)
-                            }
-                            Mascot(phase: model.phase, level: model.level, mood: .auto)
+                        ZStack(alignment: .topTrailing) {
+                            Mascot(phase: model.phase, level: model.level, mood: active ? .auto : pose.mood)
                                 .frame(width: mascotSize, height: mascotSize)
                                 .scaleEffect(x: pose.scaleX, y: pose.scaleY, anchor: .bottom)
+                                .rotationEffect(.degrees(active ? 0 : pose.angle))
                                 .offset(y: pose.y * 0.7)
+                            if !active && pose.dozing {
+                                let p = (t.truncatingRemainder(dividingBy: 2.2)) / 2.2
+                                Text("z")
+                                    .font(.system(size: 8, weight: .heavy, design: .rounded))
+                                    .foregroundStyle(.white.opacity(0.9 * (1 - p)))
+                                    .offset(x: 3 + p * 2, y: -3 - p * 4)
+                            }
                         }
-                        .padding(.trailing, 5)
-                        .frame(width: slotSide, height: barHeight)
-
-                        // 물리 노치 영역 (비워 둠)
-                        Color.clear
-                            .frame(width: notchWidth, height: barHeight)
-
-                        // 오른쪽 귀 (노치 오른쪽 벽에 밀착): 상태 점 + 한국어 상태 라벨
-                        HStack(spacing: 6) {
-                            let pulse = 0.55 + 0.45 * sin(t * 5.2)
-                            Circle()
-                                .fill(statusColor)
-                                .frame(width: 7, height: 7)
-                                .shadow(color: statusColor.opacity(0.8), radius: 3)
-                                .opacity(model.phase == .offline ? 0.5 : pulse)
-                            Text(model.activity)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.95))
-                                .lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.leading, 8)
-                        .frame(width: slotSide, height: barHeight)
                     }
-                    .frame(width: slotSide * 2 + notchWidth, height: barHeight)
+                    .padding(.trailing, 5)
+                    .frame(width: slotSide, height: barHeight)
+
+                    // 물리 노치 영역 (비워 둠)
+                    Color.clear
+                        .frame(width: notchWidth, height: barHeight)
+
+                    // 오른쪽 귀 (노치 오른쪽 벽에 밀착): 상태 점 + 한국어 상태 라벨
+                    HStack(spacing: 6) {
+                        let pulse = 0.55 + 0.45 * sin(t * 5.2)
+                        Circle()
+                            .fill(statusColor)
+                            .frame(width: 7, height: 7)
+                            .shadow(color: active ? statusColor.opacity(0.8) : .clear, radius: 3)
+                            .opacity(active ? (model.phase == .offline ? 0.5 : pulse) : 0.45)
+                        Text(statusText)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white.opacity(active ? 0.95 : 0.45))
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.leading, 8)
+                    .frame(width: slotSide, height: barHeight)
                 }
+                .frame(width: slotSide * 2 + notchWidth, height: barHeight)
             }
         }
         .frame(height: barHeight)
