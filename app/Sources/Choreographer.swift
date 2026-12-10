@@ -34,7 +34,7 @@ final class Choreographer {
         let age = t - since
         var pose = Pose()
         var target = left
-        var speed: CGFloat = 130
+        var speed: CGFloat = 240
 
         switch now {
         case .offline:
@@ -52,11 +52,11 @@ final class Choreographer {
             pose.angle = sin(t * 2.6) * 11
             pose.y = -1
         case .working:
-            // 끝에서 끝으로 바쁘게 뛰어다니며 찾는다
-            let leg = Int(age / 0.95)
+            // 노치 뒤를 가로질러 두 귀를 바쁘게 오가며 찾는다
+            let leg = Int(age / 1.5)
             let outward = leg % 2 == 0
             target = outward == workFromLeft ? right : left
-            speed = 230
+            speed = 420
             pose.y = -abs(CGFloat(sin(t * 16))) * 2.6
             pose.angle = (target > (x ?? left) ? 1 : -1) * 9
         case .speaking:

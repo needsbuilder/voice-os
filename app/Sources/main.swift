@@ -116,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notchWidth = screen.frame.width - left.width - right.width - 8
             barHeight = max(screen.safeAreaInsets.top, barHeight)
         }
-        let size = NSSize(width: notchWidth, height: barHeight + NotchView.playHeight)
+        let size = NSSize(width: notchWidth + NotchView.ear * 2, height: barHeight)
         let frame = NSRect(
             x: screen.frame.midX - size.width / 2,
             y: screen.frame.maxY - size.height,
