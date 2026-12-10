@@ -49,7 +49,7 @@ final class Choreographer {
             pose.y = -min(1, level * 3.2) * 2.5
         case .thinking:
             target = nearest(left, right)
-            pose.angle = sin(t * 2.6) * 11
+            pose.angle = 0
             pose.y = -1
         case .working:
             // 노치 뒤를 가로질러 두 귀를 바쁘게 오가며 찾는다
@@ -58,7 +58,7 @@ final class Choreographer {
             target = outward == workFromLeft ? right : left
             speed = 420
             pose.y = -abs(CGFloat(sin(t * 16))) * 2.6
-            pose.angle = (target > (x ?? left) ? 1 : -1) * 9
+            pose.angle = 0
         case .speaking:
             target = nearest(left, right)
             let beat = CGFloat(sin(t * 8.5))
@@ -84,7 +84,7 @@ final class Choreographer {
             case ..<7.5:
                 target = right
                 pose.y = -abs(CGFloat(sin(t * 11))) * 2.2
-                pose.angle = sin(t * 11) * 7
+                pose.angle = 0
             case ..<11.5:
                 target = right
                 pose.mood = .look(CGFloat(sin((day - 7.5) * 2.2)) * 6)
@@ -96,7 +96,7 @@ final class Choreographer {
             case ..<15:
                 target = left
                 pose.y = -abs(CGFloat(sin(t * 11))) * 2.2
-                pose.angle = -sin(t * 11) * 7
+                pose.angle = 0
             case ..<17.5:
                 target = left
                 // 하품: 길게 늘어났다 돌아온다
@@ -107,7 +107,6 @@ final class Choreographer {
                 pose.mood = .closed
                 pose.dozing = true
                 pose.scaleY = 1 + CGFloat(sin(t * 1.5)) * 0.04
-                pose.angle = 6
             }
         }
 

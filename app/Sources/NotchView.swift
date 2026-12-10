@@ -18,7 +18,7 @@ struct NotchView: View {
     let notchWidth: CGFloat
     let barHeight: CGFloat
     static let ear: CGFloat = 30
-    private let size: CGFloat = 21
+    private let size: CGFloat = 24
 
     private var width: CGFloat { notchWidth + Self.ear * 2 }
 
