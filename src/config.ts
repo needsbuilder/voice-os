@@ -16,7 +16,7 @@ export const config = {
   textBaseUrl: need("QWEN_BASE_URL"),
   textModel: process.env.QWEN_TEXT_MODEL ?? "qwen3.8-flash",
   asrModel: "qwen3-asr-flash-realtime",
-  voice: process.env.QWEN_VOICE ?? "Tina",
+  voice: process.env.QWEN_VOICE ?? "Liora Mira",
   corpusDir: join(ROOT, "demo-data"),
   autoragConfig: join(ROOT, ".autorag", "config.json"),
   autoragWorkspace: join(ROOT, ".autorag", "workspace"),

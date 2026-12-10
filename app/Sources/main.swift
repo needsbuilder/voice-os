@@ -112,7 +112,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var notchWidth: CGFloat = 180
         var barHeight: CGFloat = NSStatusBar.system.thickness
         if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
-            notchWidth = screen.frame.width - left.width - right.width
+            // 실제 노치보다 넓어 보이지 않게 조금 안쪽으로 잡는다
+            notchWidth = screen.frame.width - left.width - right.width - 8
             barHeight = max(screen.safeAreaInsets.top, barHeight)
         }
         let size = NSSize(width: notchWidth, height: barHeight + NotchView.playHeight)
